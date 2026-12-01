@@ -1373,7 +1373,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV50';
+const LS_KEY='examSupervisorV52';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1382,6 +1382,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s51=JSON.parse(localStorage.getItem('examSupervisorV51')); if(s51&&s51.years&&s51.years[s51.currentYear]) return normalizeState(s51); }catch(e){}
+  try{ const s50=JSON.parse(localStorage.getItem('examSupervisorV50')); if(s50&&s50.years&&s50.years[s50.currentYear]) return normalizeState(s50); }catch(e){}
   try{ const s49=JSON.parse(localStorage.getItem('examSupervisorV49')); if(s49&&s49.years&&s49.years[s49.currentYear]) return normalizeState(s49); }catch(e){}
   try{ const s48=JSON.parse(localStorage.getItem('examSupervisorV48')); if(s48&&s48.years&&s48.years[s48.currentYear]) return normalizeState(s48); }catch(e){}
   try{ const s47=JSON.parse(localStorage.getItem('examSupervisorV47')); if(s47&&s47.years&&s47.years[s47.currentYear]) return normalizeState(s47); }catch(e){}
@@ -1435,6 +1437,7 @@ function loadState(){
 function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
 let state=loadState();
 let loggedIn=false;
+let yearChosen=false;
 let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
@@ -1805,6 +1808,12 @@ if(backupMark===null){ try{ backupMark=JSON.stringify(state); localStorage.setIt
 function needsBackup(){ if(backupMark===null) return true; try{ return JSON.stringify(state)!==backupMark; }catch(e){ return false; } }
 function markBackedUp(){ try{ backupMark=JSON.stringify(state); localStorage.setItem('examSupervisorBackupMark',backupMark); }catch(e){} refreshBackupWarn(); }
 function refreshBackupWarn(){ const el=$('backupWarn'); if(el) el.style.display=(currentView==='home'&&needsBackup())?'':'none'; }
+function openStartChoiceModal(){
+  openModal('作業の始め方を選んでください',[
+    {label:'バックアップを読み込む', cls:'go', fn:function(){ $('backupFile').click(); }},
+    {label:'読み込ませずに作業する', cls:'', fn:function(){}}
+  ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
+}
 function openForcedBackupModal(title,desc,allowLoad){
   const opts=[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }}];
   if(allowLoad) opts.push({label:'バックアップを読み込んで置き換える',cls:'',fn:function(){ $('backupFile').click(); }});
@@ -2823,6 +2832,7 @@ $('roomFile').addEventListener('change',function(){
 
 // ---------- login / year ----------
 function openYearModal(){
+  $('yearCancel').style.display=yearChosen?'':'none';
   const sel=$('yearSelect'); sel.innerHTML='';
   Object.keys(state.years).sort().forEach(function(yr){
     const o=document.createElement('option'); o.value=yr; o.textContent=yr+'年度'; if(yr===state.currentYear) o.selected=true;
@@ -2832,7 +2842,8 @@ function openYearModal(){
 }
 function openSelectedYear(){
   const yr=$('yearSelect').value; if(!yr||!state.years[yr]) return;
-  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); if(needsBackup()) openForcedBackupModal('バックアップが保存されていません','前回の作業内容がバックアップされていません。ダウンロードするか、正本のバックアップを読み込んで置き換えてください。',true);
+  yearChosen=true;
+  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); if(needsBackup()) openForcedBackupModal('バックアップが保存されていません','前回の作業内容がバックアップされていません。ダウンロードするか、正本のバックアップを読み込んで置き換えてください。',true); else openStartChoiceModal();
 }
 function closeYearModal(){ $('yearModal').classList.remove('open'); }
 $('btnLogin').addEventListener('click',function(){
@@ -2859,6 +2870,12 @@ function addYear(v){
 $('btnAddYear').addEventListener('click',function(){ if(addYear($('newYear').value)){ $('newYear').value=''; openYearModal(); render(); } });
 $('btnAddYear2').addEventListener('click',function(){ if(addYear($('newYear2').value)){ $('newYear2').value=''; render(); } });
 render();
+// ログインは廃止：開いてすぐ年度選択を開く
+loggedIn=true; currentView='home';
+$('loginScreen').style.display='none';
+$('appRoot').style.display='';
+$('btnLogout').style.display='none';
+render(); openYearModal();
 
 </script>
 </body>
