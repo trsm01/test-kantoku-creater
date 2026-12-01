@@ -169,6 +169,7 @@ input[type=file]{font-size:13px}
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
     </div>
     <p style="text-align:center"><button id="btnBackupLoad">バックアップを読み込む</button> <button id="btnBackupSave">バックアップを保存する</button><input type="file" id="backupFile" accept=".json" style="display:none"></p>
+    <p id="backupWarn" style="display:none;text-align:center;color:#b00020;font-weight:bold">バックアップが保存されていません <button id="btnBackupSave2" class="danger">今すぐダウンロードする</button></p>
   </section>
   <section id="view-basic" class="view" style="display:none">
     <div class="homecards">
@@ -1372,7 +1373,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV49';
+const LS_KEY='examSupervisorV50';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1381,6 +1382,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s49=JSON.parse(localStorage.getItem('examSupervisorV49')); if(s49&&s49.years&&s49.years[s49.currentYear]) return normalizeState(s49); }catch(e){}
   try{ const s48=JSON.parse(localStorage.getItem('examSupervisorV48')); if(s48&&s48.years&&s48.years[s48.currentYear]) return normalizeState(s48); }catch(e){}
   try{ const s47=JSON.parse(localStorage.getItem('examSupervisorV47')); if(s47&&s47.years&&s47.years[s47.currentYear]) return normalizeState(s47); }catch(e){}
   try{ const s46=JSON.parse(localStorage.getItem('examSupervisorV46')); if(s46&&s46.years&&s46.years[s46.currentYear]) return normalizeState(s46); }catch(e){}
@@ -1459,6 +1461,7 @@ function render(){
   $('yearBadge').textContent=state.currentYear+'年度';
   document.querySelectorAll('.view').forEach(function(v){ v.style.display='none'; v.classList.remove('printtarget'); });
   const view=$('view-'+currentView); if(view){ view.style.display='block'; view.classList.add('printtarget'); }
+  refreshBackupWarn();
   if(currentView==='exam') renderExam();
   else if(currentView==='post') renderPost();
   else if(currentView==='totals') renderTotals();
@@ -1796,6 +1799,18 @@ function renderTeacherTable(y,exam,st,tableId,mode){
     });
   });
 }
+let backupMark=null;
+try{ backupMark=localStorage.getItem('examSupervisorBackupMark'); }catch(e){}
+if(backupMark===null){ try{ backupMark=JSON.stringify(state); localStorage.setItem('examSupervisorBackupMark',backupMark); }catch(e){} }
+function needsBackup(){ if(backupMark===null) return true; try{ return JSON.stringify(state)!==backupMark; }catch(e){ return false; } }
+function markBackedUp(){ try{ backupMark=JSON.stringify(state); localStorage.setItem('examSupervisorBackupMark',backupMark); }catch(e){} refreshBackupWarn(); }
+function refreshBackupWarn(){ const el=$('backupWarn'); if(el) el.style.display=(currentView==='home'&&needsBackup())?'':'none'; }
+function openForcedBackupModal(title,desc,allowLoad){
+  const opts=[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }}];
+  if(allowLoad) opts.push({label:'バックアップを読み込んで置き換える',cls:'',fn:function(){ $('backupFile').click(); }});
+  openModal(title,opts,desc,true);
+}
+window.addEventListener('beforeunload',function(e){ if(needsBackup()){ e.preventDefault(); e.returnValue=''; } });
 function exportBackup(){
   const payload={app:'exam-supervisor-backup', version:1, savedAt:new Date().toISOString(), state:state};
   const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
@@ -1804,6 +1819,7 @@ function exportBackup(){
   a.download='監督表バックアップ_'+state.currentYear+'年度_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+  markBackedUp();
 }
 function applyBackup(payload){
   if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); return; }
@@ -1817,7 +1833,7 @@ function applyBackup(payload){
     {label:'読み込む', cls:'go', fn:function(){
       state=normalizeState(payload.state);
       currentView='home'; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; clearSettingsDirty();
-      saveState(); render();
+      saveState(); markBackedUp(); render();
       openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){}}]);
     }},
     {label:'やめる', cls:'', fn:function(){}}
@@ -1900,7 +1916,7 @@ function applyPostMob(y,exam,st){
     });
   });
   saveState(); postSel=null; render();
-  openModal(changed?('実動処理を行いました（'+changed+'件）'):'変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
+  if(changed) openForcedBackupModal('実動処理を行いました（'+changed+'件）','累計が変わりました。データはこの端末のブラウザ内にだけ保存されています。バックアップをダウンロードするまでこの表示は閉じられません。',false); else openModal('変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
 }
 function resetExamWork(y,exam){
   const st=examStateOf(y,exam.id); if(st.confirmed) return;
@@ -2150,8 +2166,9 @@ function renderSettings(){
   $('setTimeP4').value=(s.times&&s.times.p4)||'';
 }
 // ---------- modal (mark / supervisor) ----------
-function openModal(title,opts,desc){
+function openModal(title,opts,desc,sticky){
   $('modalTitle').textContent=title; const box=$('modalOpts'); box.innerHTML='';
+  $('modalCancel').style.display=sticky?'none':'';
   if(desc){ const p=document.createElement('p'); p.className='modal-desc'; p.textContent=desc; box.appendChild(p); }
   opts.forEach(function(o){
     const b=document.createElement('button'); b.className='opt'+(o.cls?' '+o.cls:''); b.textContent=o.label;
@@ -2160,7 +2177,7 @@ function openModal(title,opts,desc){
   });
   $('modal').classList.add('open');
 }
-function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); }
+function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); $('modalCancel').style.display=''; }
 $('modalCancel').addEventListener('click',closeModal);
 function guardLocked(){
   const y=curYear(), exam=curExam(); if(!exam) return true;
@@ -2286,8 +2303,8 @@ $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; con
 $('btnConfirm').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
-  if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); render(); } }
-  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); openModal('確定しました',[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }},{label:'閉じる',cls:'',fn:function(){}}],'データはこの端末のブラウザ内にだけ保存されています。別の端末でも使う場合は、バックアップをダウンロードして校務用PCに保存してください。'); } }
+  if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); render(); openForcedBackupModal('確定を解除しました','累計が変わりました。データはこの端末のブラウザ内にだけ保存されています。バックアップをダウンロードするまでこの表示は閉じられません。',false); } }
+  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); openForcedBackupModal('確定しました','データはこの端末のブラウザ内にだけ保存されています。別の端末でも使うには、バックアップのダウンロードが必要です。ダウンロードするまでこの表示は閉じられません。',false); } }
 });
 $('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){ clearSettingsDirty(); currentView=b.dataset.basic; render(); }); });
@@ -2349,6 +2366,7 @@ $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.
 $('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; currentView='post'; render(); });
 $('cardTotals').addEventListener('click',function(){ currentView='totals'; render(); });
 $('btnBackupSave').addEventListener('click',exportBackup);
+$('btnBackupSave2').addEventListener('click',exportBackup);
 $('btnBackupLoad').addEventListener('click',function(){ $('backupFile').click(); });
 $('backupFile').addEventListener('change',function(){
   const f=this.files&&this.files[0]; this.value='';
@@ -2814,7 +2832,7 @@ function openYearModal(){
 }
 function openSelectedYear(){
   const yr=$('yearSelect').value; if(!yr||!state.years[yr]) return;
-  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render();
+  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); if(needsBackup()) openForcedBackupModal('バックアップが保存されていません','前回の作業内容がバックアップされていません。ダウンロードするか、正本のバックアップを読み込んで置き換えてください。',true);
 }
 function closeYearModal(){ $('yearModal').classList.remove('open'); }
 $('btnLogin').addEventListener('click',function(){
