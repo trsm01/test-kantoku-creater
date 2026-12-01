@@ -63,6 +63,8 @@ main{padding:12px 14px 30px}
 #printArea td.dtint,#printArea th.dtint{background:#e7eef5}
 #printClassArea td.dL,#printClassArea th.dL{border-left:2.5px solid #000}
 #printClassArea td.dR,#printClassArea th.dR{border-right:2.5px solid #000}
+#printClassArea td.gT,#printClassArea th.gT{border-top:2.5px solid #000}
+#printClassArea td.gB,#printClassArea th.gB{border-bottom:2.5px solid #000}
 #printArea th.glabel{text-align:left}
 #printArea td.subjcell{text-align:left}
 #printArea td.subjcell span{white-space:nowrap}
@@ -75,6 +77,9 @@ td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
+.upd{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:bold;padding:8px 24px;font-size:15px}
+tr.pendel td{opacity:.45}
+tr.pendel input[type=text]{text-decoration:line-through}
 .dL{border-left:3px solid #555!important}
 .dR{border-right:3px solid #555!important}
 .gT{border-top:3px solid #555!important}
@@ -233,6 +238,7 @@ input[type=file]{font-size:13px}
     </div>
     <div id="planImportPanel"></div>
     <div id="planArea"></div>
+    <p class="noprint"><button id="btnUpdatePlan" class="upd">更新</button> <span id="updPlanMsg" class="small"></span></p>
   </section>
 
   <section id="view-rooms" class="view" style="display:none">
@@ -248,6 +254,7 @@ input[type=file]{font-size:13px}
     <div id="unregArea"></div>
     <div class="scroll"><table id="masterTable" style="width:auto"></table></div>
     <p class="noprint"><button id="btnAddMaster">科目を追加</button> <span class="small">時間割の科目は、ここに登録したものから選んで入力します。1・2年の科目は通常「全HR（自動）」で、その学年の全教室で実施します。一部の教室だけで行う科目は「教室を指定」で変更できます。</span></p>
+    <p class="noprint"><button id="btnUpdateRooms" class="upd">更新</button> <span id="updRoomsMsg" class="small"></span></p>
   </section>
 
   <section id="view-teachers" class="view" style="display:none">
@@ -263,6 +270,7 @@ input[type=file]{font-size:13px}
     <p class="small" id="teacherSum"></p>
     <div class="scroll"><table id="teacherMasterTable" style="width:auto"></table></div>
     <p class="noprint"><button id="btnAddTeacher">教員を追加</button></p>
+    <p class="noprint"><button id="btnUpdateTeachers" class="upd">更新</button> <span id="updTeachersMsg" class="small"></span></p>
   </section>
 
   <section id="view-settings" class="view" style="display:none">
@@ -282,6 +290,7 @@ input[type=file]{font-size:13px}
       <input type="file" id="settingsFile" accept=".xlsx,.xls">
       <span id="setMsg" class="small"></span>
     </div>
+    <p class="noprint"><button id="btnUpdateSettings" class="upd">更新</button> <span id="updSettingsMsg" class="small"></span></p>
     <p><button class="danger" id="btnReset">初期データに戻す（保存データを消去）</button></p>
   </section>
   <section id="view-year" class="view" style="display:none">
@@ -1262,7 +1271,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV29';
+const LS_KEY='examSupervisorV31';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1271,6 +1280,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s30=JSON.parse(localStorage.getItem('examSupervisorV30')); if(s30&&s30.years&&s30.years[s30.currentYear]) return normalizeState(s30); }catch(e){}
+  try{ const s29=JSON.parse(localStorage.getItem('examSupervisorV29')); if(s29&&s29.years&&s29.years[s29.currentYear]) return normalizeState(s29); }catch(e){}
   try{ const s28=JSON.parse(localStorage.getItem('examSupervisorV28')); if(s28&&s28.years&&s28.years[s28.currentYear]) return normalizeState(s28); }catch(e){}
   try{ const s27=JSON.parse(localStorage.getItem('examSupervisorV27')); if(s27&&s27.years&&s27.years[s27.currentYear]) return normalizeState(s27); }catch(e){}
   try{ const s26=JSON.parse(localStorage.getItem('examSupervisorV26')); if(s26&&s26.years&&s26.years[s26.currentYear]) return normalizeState(s26); }catch(e){}
@@ -1307,6 +1318,8 @@ let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
 let stampMark=null;
+let teachersDirty=false, teachersDirtyYear=null, roomsDirty=false, roomsDirtyYear=null, settingsDirty=false, settingsDirtyYear=null, planDirty=false, planDirtyYear=null;
+let newRowSeq=0;
 function curYear(){ return state.years[state.currentYear]; }
 function curExam(){
   const y=curYear(); if(!y.exams.length) return null;
@@ -1408,6 +1421,15 @@ function classMatrix(y,exam,st){
   STANDBY_KEYS.forEach(function(r){ if(roomSet[r]) order.push(r); });
   return { rooms:order, perSlot:perSlot };
 }
+function roomGroupKey(room){ if(/^1-/.test(room)) return '1'; if(/^2-/.test(room)) return '2'; if(/^3-/.test(room)) return '3'; return 'S'; }
+function roomGroupClasses(rooms){
+  return rooms.map(function(room,i){
+    const k=roomGroupKey(room);
+    const first=i===0||roomGroupKey(rooms[i-1])!==k;
+    const last=i===rooms.length-1||roomGroupKey(rooms[i+1])!==k;
+    return (first?' gT':'')+(last?' gB':'');
+  });
+}
 function renderClassList(y,exam,st){
   const tbl=$('classListTable'); if(!tbl) return;
   const mx=classMatrix(y,exam,st);
@@ -1420,12 +1442,13 @@ function renderClassList(y,exam,st){
   h+='</tr><tr>';
   exam.slots.forEach(function(sl,si){ h+='<th class="'+dCls(si).trim()+'">'+sl.period+'限</th>'; });
   h+='</tr>';
-  mx.rooms.forEach(function(room){
-    h+='<tr><th style="text-align:left">'+esc(room)+'</th>';
+  const gcs=roomGroupClasses(mx.rooms);
+  mx.rooms.forEach(function(room,ri){
+    h+='<tr><th class="'+gcs[ri].trim()+'" style="text-align:left">'+esc(room)+'</th>';
     mx.perSlot.forEach(function(map,si){
       const e=map[room];
-      if(!e){ h+='<td class="'+dCls(si).trim()+'"></td>'; return; }
-      h+='<td class="'+dCls(si).trim()+'" style="text-align:left"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
+      if(!e){ h+='<td class="'+(dCls(si)+gcs[ri]).trim()+'"></td>'; return; }
+      h+='<td class="'+(dCls(si)+gcs[ri]).trim()+'" style="text-align:left"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
     });
     h+='</tr>';
   });
@@ -1449,12 +1472,13 @@ function renderPrintClassGrid(y,exam,st){
   ph+='</tr><tr class="periodrow">';
   exam.slots.forEach(function(sl,si){ ph+='<th class="'+dCls(si).trim()+'">'+sl.period+'限<br><span class="tm">'+esc(times['p'+sl.period]||'')+'</span></th>'; });
   ph+='</tr>';
-  mx.rooms.forEach(function(room){
-    ph+='<tr><th class="roomhead">'+esc(room)+'</th>';
+  const gcs=roomGroupClasses(mx.rooms);
+  mx.rooms.forEach(function(room,ri){
+    ph+='<tr><th class="roomhead'+gcs[ri]+'">'+esc(room)+'</th>';
     mx.perSlot.forEach(function(map,si){
       const e=map[room];
-      if(!e){ ph+='<td class="centry'+dCls(si)+'"></td>'; return; }
-      ph+='<td class="centry'+dCls(si)+'"><div class="sb">'+esc(e.subj)+'</div><div class="nm">'+esc(e.name)+'</div></td>';
+      if(!e){ ph+='<td class="centry'+dCls(si)+gcs[ri]+'"></td>'; return; }
+      ph+='<td class="centry'+dCls(si)+gcs[ri]+'"><div class="sb">'+esc(e.subj)+'</div><div class="nm">'+esc(e.name)+'</div></td>';
     });
     ph+='</tr>';
   });
@@ -1487,7 +1511,7 @@ function renderPrintTable(y,exam,st){
   h+='</colgroup>';
   const days=[];
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
-  h+='<tr class="daterow"><th class="name" rowspan="6">教員</th><th rowspan="6">役職</th>';
+  h+='<tr class="daterow"><th class="name" rowspan="2">教員</th><th rowspan="2">役職</th>';
   days.forEach(function(dy){ h+='<th class="dL dR" colspan="'+dy.count+'">'+esc(dy.date.replace('月','/').replace('日',''))+'</th>'; });
   h+='<th class="sum" rowspan="6">監督</th><th class="sum" rowspan="6">臨時</th><th class="sum" rowspan="6">出張</th><th class="sum" rowspan="6">考係</th><th class="sum" rowspan="6">前回迄</th><th class="sum" rowspan="6">合計</th></tr>';
   h+='<tr class="periodrow">';
@@ -1620,8 +1644,10 @@ function subjCellHtml(y,exam,si,f,val){
     .map(function(s2){ return '<option value="'+esc(s2.name)+'">'+esc(s2.name)+'</option>'; }).join('');
   return '<td>'+chips+' <select class="subj-sel" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'"><option value="">＋追加</option>'+opts+'</select></td>';
 }
+function markPlanDirty(){ planDirty=true; planDirtyYear=state.currentYear; const m=$('updPlanMsg'); if(m) m.textContent='未更新の変更があります'; }
 function renderPlan(){
   const y=curYear(); const area=$('planArea'); let h='';
+  if(planDirty&&planDirtyYear===state.currentYear) return;
   y.exams.forEach(function(exam){
     const st=examStateOf(y,exam.id);
     h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
@@ -1640,21 +1666,14 @@ function renderPlan(){
   if(!y.exams.length) h='<p class="small">考査がありません。下から追加するか、年間計画Excelを取り込んでください。</p>';
   area.innerHTML=h;
   area.querySelectorAll('.exam-name').forEach(function(inp){
-    inp.addEventListener('change',function(){ const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex){ ex.name=inp.value; saveState(); render(); } });
+    inp.addEventListener('change',function(){ markPlanDirty(); });
   });
   area.querySelectorAll('.slot-in').forEach(function(inp){
-    inp.addEventListener('change',function(){
-      const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
-      const s=ex.slots[parseInt(inp.dataset.si,10)]; if(!s) return;
-      const f=inp.dataset.f;
-      if(f==='date') s.date=inp.value;
-      else if(f==='period') s.period=parseInt(inp.value,10)||1;
-      else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(inp.value); }
-      saveState(); render();
-    });
+    inp.addEventListener('change',function(){ markPlanDirty(); });
   });
   area.querySelectorAll('.subj-sel').forEach(function(sel){
     sel.addEventListener('change',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       if(!sel.value) return;
       const ex=y.exams.find(function(e){ return e.id===sel.dataset.exam; }); if(!ex) return;
       const sl=ex.slots[parseInt(sel.dataset.si,10)]; if(!sl) return;
@@ -1668,6 +1687,7 @@ function renderPlan(){
   });
   area.querySelectorAll('.chipx').forEach(function(b){
     b.addEventListener('click',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
       const sl=ex.slots[parseInt(b.dataset.si,10)]; if(!sl||!sl.subjects) return;
       const f=b.dataset.f;
@@ -1678,6 +1698,7 @@ function renderPlan(){
   });
   area.querySelectorAll('.slot-add').forEach(function(b){
     b.addEventListener('click',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
       const st=examStateOf(y,ex.id); if(st.confirmed){ alert('確定済みの考査です。先に確定解除してください。'); return; }
       const last=ex.slots[ex.slots.length-1];
@@ -1687,6 +1708,7 @@ function renderPlan(){
   });
   area.querySelectorAll('.slot-del').forEach(function(b){
     b.addEventListener('click',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
       const st=examStateOf(y,ex.id); if(st.confirmed){ alert('確定済みの考査です。先に確定解除してください。'); return; }
       const si=parseInt(b.dataset.si,10);
@@ -1703,6 +1725,7 @@ function renderPlan(){
   });
   area.querySelectorAll('.exam-del').forEach(function(b){
     b.addEventListener('click',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
       if(!confirm('考査「'+ex.name+'」を削除しますか？')) return;
       const st=examStateOf(y,ex.id);
@@ -1722,8 +1745,54 @@ function subjRoomsCellHtml(y,m,mi){
   if(isG12) cell+=' <button class="m-auto" data-mi="'+mi+'">全HRに戻す</button>';
   return cell;
 }
+function markRoomsDirty(){ roomsDirty=true; roomsDirtyYear=state.currentYear; const m=$('updRoomsMsg'); if(m) m.textContent='未更新の変更があります'; }
+function roomCellState(tr){
+  const inp=tr.querySelector('input.m-in[data-f="rooms"]');
+  if(inp) return { mode:'custom', rooms:inp.value.split(/[,、\s]+/).filter(Boolean) };
+  return { mode:'auto', rooms:null };
+}
+function setRoomCell(tr,track,rooms){
+  const td=tr.children[2]; if(!td) return;
+  const keyEl=tr.querySelector('.m-in,.m-sel'); const mi=keyEl?keyEl.dataset.mi:'';
+  td.innerHTML=subjRoomsCellHtml(curYear(), {name:'', track:track, rooms:rooms}, mi);
+  wireRoomCell(tr);
+}
+function wireRoomCell(tr){
+  const inp=tr.querySelector('input.m-in[data-f="rooms"]');
+  if(inp) inp.addEventListener('change',function(){ markRoomsDirty(); });
+  const bc=tr.querySelector('.m-custom');
+  if(bc) bc.addEventListener('click',function(){
+    const track=tr.querySelector('.m-sel').value;
+    const rooms=(track==='1年'?(curYear().settings.g1rooms||[]):(curYear().settings.g2rooms||[])).slice();
+    setRoomCell(tr,track,rooms); markRoomsDirty();
+  });
+  const ba=tr.querySelector('.m-auto');
+  if(ba) ba.addEventListener('click',function(){ setRoomCell(tr,tr.querySelector('.m-sel').value,null); markRoomsDirty(); });
+}
+function wireRoomRow(tr){
+  const nameInp=tr.querySelector('input.m-in[data-f="name"]');
+  if(nameInp) nameInp.addEventListener('change',function(){ markRoomsDirty(); });
+  const sel=tr.querySelector('.m-sel');
+  if(sel) sel.addEventListener('change',function(){
+    const cs=roomCellState(tr);
+    let rooms;
+    if(cs.mode==='auto') rooms=(sel.value==='1年'||sel.value==='2年')?null:[];
+    else rooms=cs.rooms;
+    setRoomCell(tr,sel.value,rooms);
+    markRoomsDirty();
+  });
+  const del=tr.querySelector('.m-del');
+  if(del) del.addEventListener('click',function(){
+    const keyEl=tr.querySelector('.m-in,.m-sel');
+    if(keyEl&&keyEl.dataset.mi.charAt(0)==='n'){ tr.remove(); markRoomsDirty(); return; }
+    tr.classList.toggle('pendel');
+    del.textContent=tr.classList.contains('pendel')?'取消':'削除';
+    markRoomsDirty();
+  });
+}
 function renderRooms(){
   const y=curYear();
+  if(roomsDirty&&roomsDirtyYear===state.currentYear) return;
   const unreg=unregisteredSubjects(y.exams, y.subjects);
   $('unregArea').innerHTML=unreg.length
     ? '<div class="warn"><h3>⚠ 科目登録にない科目 '+unreg.length+'件（仮の教室で割り当てています）</h3>'+unreg.map(function(t){ return '<div>'+esc(t)+'</div>'; }).join('')+'<p class="small">下の表に登録するか、年間計画で登録済みの科目に直してください。</p></div>'
@@ -1736,73 +1805,45 @@ function renderRooms(){
       +'<td><button class="danger m-del" data-mi="'+mi+'">削除</button></td></tr>';
   });
   $('masterTable').innerHTML=h;
-  $('masterTable').querySelectorAll('.m-in').forEach(function(inp){
-    inp.addEventListener('change',function(){
-      const m=(y.subjects||[])[parseInt(inp.dataset.mi,10)]; if(!m) return;
-      if(inp.dataset.f==='name') m.name=inp.value;
-      else if(inp.dataset.f==='rooms') m.rooms=inp.value.split(/[,、\s]+/).filter(Boolean);
-      saveState(); render();
+  $('masterTable').querySelectorAll('tr').forEach(function(tr,idx){ if(idx===0) return; wireRoomRow(tr); wireRoomCell(tr); });
+}
+function optList(list,cur){ return '<option value=""></option>'+list.map(function(o){ return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); }
+function markTeachersDirty(){ teachersDirty=true; teachersDirtyYear=state.currentYear; const m=$('updTeachersMsg'); if(m) m.textContent='未更新の変更があります'; }
+function wireTeacherRow(tr){
+  if(!tr) return;
+  tr.querySelectorAll('.t-in,.t-sel').forEach(function(el){
+    el.addEventListener('change',function(){
+      if(el.dataset.f==='gradeRole'&&LEADER_DIVISION[el.value]){
+        const dv=tr.querySelector('[data-f="division"]'); if(dv) dv.value=LEADER_DIVISION[el.value];
+      }
+      markTeachersDirty();
     });
   });
-  $('masterTable').querySelectorAll('.m-sel').forEach(function(sel){
-    sel.addEventListener('change',function(){
-      const m=(y.subjects||[])[parseInt(sel.dataset.mi,10)]; if(!m) return;
-      m.track=sel.value; saveState(); render();
-    });
-  });
-  $('masterTable').querySelectorAll('.m-custom').forEach(function(b){
-    b.addEventListener('click',function(){
-      const m=(y.subjects||[])[parseInt(b.dataset.mi,10)]; if(!m) return;
-      m.rooms=(m.track==='1年'?(y.settings.g1rooms||[]):(y.settings.g2rooms||[])).slice();
-      saveState(); render();
-    });
-  });
-  $('masterTable').querySelectorAll('.m-auto').forEach(function(b){
-    b.addEventListener('click',function(){
-      const m=(y.subjects||[])[parseInt(b.dataset.mi,10)]; if(!m) return;
-      m.rooms=null; saveState(); render();
-    });
-  });
-  $('masterTable').querySelectorAll('.m-del').forEach(function(b){
-    b.addEventListener('click',function(){ y.subjects.splice(parseInt(b.dataset.mi,10),1); saveState(); render(); });
+  const del=tr.querySelector('.t-del');
+  if(del) del.addEventListener('click',function(){
+    const ni=tr.querySelector('.t-in');
+    if(ni&&ni.dataset.ti.charAt(0)==='n'){ tr.remove(); markTeachersDirty(); return; }
+    tr.classList.toggle('pendel');
+    del.textContent=tr.classList.contains('pendel')?'取消':'削除';
+    markTeachersDirty();
   });
 }
 function renderTeachers(){
   const y=curYear();
-  function opts(list,cur){ return '<option value=""></option>'+list.map(function(o){ return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); }
+  if(teachersDirty&&teachersDirtyYear===state.currentYear) return;
   let h='<tr><th class="name">氏名</th><th>学年</th><th>分掌</th><th>教科</th><th></th></tr>';
   const gi=teacherGroupInfo(y.teachers);
   gi.order.forEach(function(ti){
     const t=y.teachers[ti];
     const gc=((gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'')+(gi.groupOf[ti]%2?' gt':'')).trim();
     h+='<tr><td class="'+gc+'"><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="'+esc(t.name)+'"></td>'
-      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+opts(GRADE_ROLES,t.gradeRole||'')+'</select></td>'
-      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="division">'+opts(DIVISIONS,t.division||'')+'</select></td>'
-      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+opts(TEACHER_SUBJECTS,t.subject||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+optList(GRADE_ROLES,t.gradeRole||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,t.division||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,t.subject||'')+'</select></td>'
       +'<td class="'+gc+'"><button class="danger t-del" data-ti="'+ti+'">削除</button></td></tr>';
   });
   $('teacherMasterTable').innerHTML=h;
-  $('teacherMasterTable').querySelectorAll('.t-in').forEach(function(inp){
-    inp.addEventListener('change',function(){
-      const t=y.teachers[parseInt(inp.dataset.ti,10)]; if(!t) return;
-      t.name=inp.value; saveState(); render();
-    });
-  });
-  $('teacherMasterTable').querySelectorAll('.t-sel').forEach(function(sel){
-    sel.addEventListener('change',function(){
-      const t=y.teachers[parseInt(sel.dataset.ti,10)]; if(!t) return;
-      t[sel.dataset.f]=sel.value;
-      if(sel.dataset.f==='gradeRole'&&LEADER_DIVISION[sel.value]){ t.division=LEADER_DIVISION[sel.value]; saveState(); render(); return; }
-      saveState();
-    });
-  });
-  $('teacherMasterTable').querySelectorAll('.t-del').forEach(function(b){
-    b.addEventListener('click',function(){
-      const ti=parseInt(b.dataset.ti,10);
-      if(!confirm(y.teachers[ti].name+' を削除しますか？（各考査の割当・事前記入も連動して直します）')) return;
-      deleteTeacherRemap(y,ti); saveState(); render();
-    });
-  });
+  $('teacherMasterTable').querySelectorAll('tr').forEach(function(tr,idx){ if(idx>0) wireTeacherRow(tr); });
   $('teacherSum').textContent='教員 '+y.teachers.length+'名';
 }
 // ---------- year admin ----------
@@ -1818,6 +1859,7 @@ function renderYearAdmin(){
 // ---------- settings ----------
 function renderSettings(){
   const y=curYear(), s=y.settings;
+  if(settingsDirty&&settingsDirtyYear===state.currentYear) return;
   $('setG1').value=(s.g1rooms||[]).join(',');
   $('setG2').value=(s.g2rooms||[]).join(',');
   $('setTimeP1').value=(s.times&&s.times.p1)||'';
@@ -1980,25 +2022,122 @@ $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.
 $('btnPrint').addEventListener('click',function(){ window.print(); });
 $('btnExcel').addEventListener('click',exportExcel);
 $('btnAddExam').addEventListener('click',function(){
+  if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
   const y=curYear(); const name=$('newExamName').value.trim(); if(!name){ alert('考査名を入力してください'); return; }
   const id='exam-'+Date.now();
   y.exams.push({ id:id, name:name, slots:[] }); sortExamList(y.exams);
   y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{}};
   state.currentExamId=id; $('newExamName').value=''; saveState(); render();
 });
-$('btnAddMaster').addEventListener('click',function(){ const y=curYear(); if(!y.subjects) y.subjects=[]; y.subjects.push({name:'',track:'3年共通',rooms:[]}); saveState(); render(); });
-$('btnAddTeacher').addEventListener('click',function(){ curYear().teachers.push({name:'新しい教員',gradeRole:'',division:'',subject:'',total:0}); saveState(); render(); });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
-['setG1','setG2'].forEach(function(id){
-  $(id).addEventListener('change',function(){
-    const y=curYear();
-    const v=this.value.split(/[,、]/).map(function(x){ return x.trim(); }).filter(Boolean);
-    if(id==='setG1') y.settings.g1rooms=v; else y.settings.g2rooms=v;
-    saveState(); render();
-  });
+$('btnAddMaster').addEventListener('click',function(){
+  const y=curYear(); newRowSeq++;
+  const mi='n'+newRowSeq;
+  const tbl=$('masterTable'); if(!tbl) return;
+  const tr=document.createElement('tr');
+  tr.innerHTML='<td><input type="text" class="m-in" data-mi="'+mi+'" data-f="name" value=""></td>'
+    +'<td><select class="m-sel" data-mi="'+mi+'" data-f="track">'+SUBJ_TRACKS.map(function(t){ return '<option value="'+t+'"'+(t==='3年共通'?' selected':'')+'>'+SUBJ_TRACK_LABEL[t]+'</option>'; }).join('')+'</select></td>'
+    +'<td>'+subjRoomsCellHtml(y,{name:'',track:'3年共通',rooms:[]},mi)+'</td>'
+    +'<td><button class="danger m-del" data-mi="'+mi+'">削除</button></td>';
+  tbl.appendChild(tr);
+  wireRoomRow(tr); wireRoomCell(tr);
+  markRoomsDirty();
 });
-[['setTimeP1','p1'],['setTimeP2','p2'],['setTimeP3','p3'],['setTimeP4','p4']].forEach(function(pair){
-  $(pair[0]).addEventListener('change',function(){ curYear().settings.times[pair[1]]=this.value; saveState(); });
+$('btnAddTeacher').addEventListener('click',function(){
+  newRowSeq++;
+  const ti='n'+newRowSeq;
+  const tbl=$('teacherMasterTable'); if(!tbl) return;
+  const tr=document.createElement('tr');
+  tr.innerHTML='<td><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="新しい教員"></td>'
+    +'<td><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+optList(GRADE_ROLES,'')+'</select></td>'
+    +'<td><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,'')+'</select></td>'
+    +'<td><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,'')+'</select></td>'
+    +'<td><button class="danger t-del" data-ti="'+ti+'">削除</button></td>';
+  tbl.appendChild(tr);
+  wireTeacherRow(tr);
+  markTeachersDirty();
+});
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.currentYear; const m=$('updSettingsMsg'); if(m) m.textContent='未更新の変更があります'; }
+['setG1','setG2','setTimeP1','setTimeP2','setTimeP3','setTimeP4'].forEach(function(id){
+  $(id).addEventListener('change',function(){ markSettingsDirty(); });
+  $(id).addEventListener('input',function(){ markSettingsDirty(); });
+});
+$('btnUpdateSettings').addEventListener('click',function(){
+  const y=curYear();
+  const split=function(v){ return v.split(/[,、]/).map(function(x){ return x.trim(); }).filter(Boolean); };
+  y.settings.g1rooms=split($('setG1').value);
+  y.settings.g2rooms=split($('setG2').value);
+  y.settings.times.p1=$('setTimeP1').value; y.settings.times.p2=$('setTimeP2').value;
+  y.settings.times.p3=$('setTimeP3').value; y.settings.times.p4=$('setTimeP4').value;
+  settingsDirty=false;
+  saveState(); render();
+  $('updSettingsMsg').textContent='更新しました';
+});
+$('btnUpdatePlan').addEventListener('click',function(){
+  const y=curYear(); const area=$('planArea');
+  area.querySelectorAll('.exam-name').forEach(function(inp){
+    const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex) ex.name=inp.value;
+  });
+  area.querySelectorAll('.slot-in').forEach(function(inp){
+    const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
+    const s=ex.slots[parseInt(inp.dataset.si,10)]; if(!s) return;
+    const f=inp.dataset.f;
+    if(f==='date') s.date=inp.value;
+    else if(f==='period') s.period=parseInt(inp.value,10)||1;
+    else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(inp.value); }
+  });
+  planDirty=false;
+  saveState(); render();
+  $('updPlanMsg').textContent='更新しました';
+});
+$('btnUpdateTeachers').addEventListener('click',function(){
+  const y=curYear();
+  const rows=[].slice.call($('teacherMasterTable').querySelectorAll('tr')).slice(1);
+  const dels=[];
+  rows.forEach(function(tr){ const ni=tr.querySelector('.t-in'); if(ni&&ni.dataset.ti.charAt(0)!=='n'&&tr.classList.contains('pendel')) dels.push(parseInt(ni.dataset.ti,10)); });
+  if(dels.length&&!confirm('削除予定の教員'+dels.length+'名を削除して更新しますか？（各考査の割当・事前記入も連動して直します）')) return;
+  const news=[];
+  rows.forEach(function(tr){
+    const ni=tr.querySelector('.t-in'); if(!ni) return;
+    const get=function(f){ const el=tr.querySelector('[data-f="'+f+'"]'); return el?el.value:''; };
+    if(ni.dataset.ti.charAt(0)==='n'){ news.push({name:get('name')||'新しい教員', gradeRole:get('gradeRole'), division:get('division'), subject:get('subject'), total:0}); return; }
+    const ti=parseInt(ni.dataset.ti,10);
+    if(tr.classList.contains('pendel')) return;
+    const t=y.teachers[ti]; if(!t) return;
+    const oldGr=t.gradeRole;
+    t.name=get('name'); t.gradeRole=get('gradeRole'); t.division=get('division'); t.subject=get('subject');
+    if(t.gradeRole!==oldGr&&LEADER_DIVISION[t.gradeRole]) t.division=LEADER_DIVISION[t.gradeRole];
+  });
+  news.forEach(function(nt){ if(LEADER_DIVISION[nt.gradeRole]&&!nt.division) nt.division=LEADER_DIVISION[nt.gradeRole]; y.teachers.push(nt); });
+  dels.sort(function(a,b){ return b-a; }).forEach(function(ti){ deleteTeacherRemap(y,ti); });
+  teachersDirty=false;
+  saveState(); render();
+  $('updTeachersMsg').textContent='更新しました';
+});
+$('btnUpdateRooms').addEventListener('click',function(){
+  const y=curYear(); if(!y.subjects) y.subjects=[];
+  const rows=[].slice.call($('masterTable').querySelectorAll('tr')).slice(1);
+  const dels=[];
+  rows.forEach(function(tr){ const ke=tr.querySelector('.m-in,.m-sel'); if(ke&&ke.dataset.mi.charAt(0)!=='n'&&tr.classList.contains('pendel')) dels.push(parseInt(ke.dataset.mi,10)); });
+  if(dels.length&&!confirm('削除予定の科目'+dels.length+'件を削除して更新しますか？')) return;
+  const news=[];
+  rows.forEach(function(tr){
+    const ke=tr.querySelector('.m-in,.m-sel'); if(!ke) return;
+    const key=ke.dataset.mi;
+    const nameEl=tr.querySelector('input.m-in[data-f="name"]');
+    const trackEl=tr.querySelector('.m-sel');
+    const cs=roomCellState(tr);
+    const rooms=cs.mode==='auto'?null:cs.rooms;
+    if(key.charAt(0)==='n'){ news.push({name:nameEl?nameEl.value:'', track:trackEl?trackEl.value:'3年共通', rooms:rooms}); return; }
+    if(tr.classList.contains('pendel')) return;
+    const m=y.subjects[parseInt(key,10)]; if(!m) return;
+    m.name=nameEl?nameEl.value:''; m.track=trackEl?trackEl.value:m.track; m.rooms=rooms;
+  });
+  news.forEach(function(nm){ y.subjects.push(nm); });
+  dels.sort(function(a,b){ return b-a; }).forEach(function(mi){ y.subjects.splice(mi,1); });
+  roomsDirty=false;
+  saveState(); render();
+  $('updRoomsMsg').textContent='更新しました';
 });
 function teacherTableAOA(y,exam,st){
   const eObj=examForAssign(y,exam), teachers=eObj.teachers;
@@ -2116,6 +2255,7 @@ $('settingsFile').addEventListener('change',function(){
     if(stp.g2rooms&&stp.g2rooms.length){ y.settings.g2rooms=stp.g2rooms; changed=true; }
     ['p1','p2','p3','p4'].forEach(function(k){ if(stp.times&&stp.times[k]){ y.settings.times[k]=stp.times[k]; changed=true; } });
     if(!changed){ msg.textContent='設定が空でした（変更はありません）。'; return; }
+    settingsDirty=false;
     saveState(); render();
     msg.textContent='設定を取り込みました';
   });
@@ -2200,7 +2340,7 @@ function applyPlanImport(exams,replace){
     y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null};
   });
   state.currentExamId=y.exams.length?y.exams[0].id:null;
-  pendingPlan=null;
+  pendingPlan=null; planDirty=false;
   saveState(); render();
   $('planMsg').textContent='取り込みました：'+exams.length+'件の考査';
 }
@@ -2261,6 +2401,7 @@ function applyTeacherListImport(list){
     const y=curYear();
     y.teachers=list.map(function(t){ return {name:t.name, gradeRole:t.gradeRole!==undefined?t.gradeRole:roleToGradeRole(t.role), division:t.division!==undefined?t.division:roleToDivision(t.role), subject:t.subject||'', total:t.prev||0}; });
     Object.keys(y.examStates).forEach(function(id){ y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null}; });
+    teachersDirty=false;
     saveState(); render();
     $('teacherListMsg').textContent='取り込みました：教員'+list.length+'名';
 }
@@ -2276,7 +2417,7 @@ function applySubjectImport(entries,replace){
       if(ix>=0) y.subjects[ix].rooms=e.rooms; else y.subjects.push(e);
     });
   }
-  pendingSubjects=null;
+  pendingSubjects=null; roomsDirty=false;
   saveState(); render();
   $('roomMsg').textContent='取り込みました：'+entries.length+'件の科目';
 }
