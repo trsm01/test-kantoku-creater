@@ -449,7 +449,8 @@ const DEFAULT_MASTER=[
  {pattern:'政治経済',rooms:['3-1','3-2','3-3','3-4'],row:'any'}
 ];
 function splitSubjects(s){ if(!s) return []; return String(s).split(/[\n・／\/、]/).map(function(x){return x.trim();}).filter(Boolean); }
-function isRegularLabel(s){ return /^[月火水木金土日][①②③④]/.test(String(s||'')); }
+function isRegularLabel(s){ return /^[月火水木金土日][①②③④⑤⑥]/.test(String(s||'')); }
+function isJugyoToken(t){ return /^[月火水木金土日][①②③④⑤⑥]$/.test(String(t||'')); }
 function fw2hw(s){ return String(s==null?'':s).replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }); }
 function normStr(s){ return fw2hw(String(s==null?'':s)).replace(/－/g,'-').replace(/：/g,':').replace(/／/g,'/'); }
 function matchMaster(token,row,master){
@@ -497,13 +498,14 @@ function roomsForSlot(slot,cfg){
   [['g1','1年'],['g2','2年'],['g3b','3年文'],['g3r','3年理']].forEach(function(pair){
     const val=sub[pair[0]]; if(!val||isRegularLabel(val)) return;
     splitSubjects(val).forEach(function(t){
+      if(isJugyoToken(t)) return;
       const e=findSubject(subjects,pair[1],t);
       const rs=e?entryRooms(e,pair[1],settings):null;
       if(rs) rs.forEach(function(r){ set.add(r); });
       else { trackRoomsFallback(pair[1],settings).forEach(function(r){ set.add(r); }); fallback=true; }
     });
   });
-  const order=(settings.g1rooms||[]).concat(settings.g2rooms||[]).concat(['3-1','3-2','3-3','3-4','3階講義室']);
+  const order=(settings.g1rooms||[]).concat(settings.g2rooms||[]).concat(settings.g3rooms||['3-1','3-2','3-3','3-4']).concat(settings.extraRooms||['3階講義室']);
   const rooms=order.filter(function(r){ return set.has(r); });
   set.forEach(function(r){ if(rooms.indexOf(r)<0) rooms.push(r); });
   return { rooms: rooms, fallback: fallback };
@@ -516,6 +518,7 @@ function roomSubjects(slot,cfg){
   [['g1','1年'],['g2','2年'],['g3b','3年文'],['g3r','3年理']].forEach(function(pair){
     const val=sub[pair[0]]; if(!val||isRegularLabel(val)) return;
     splitSubjects(val).forEach(function(t){
+      if(isJugyoToken(t)) return;
       const e=findSubject(subjects,pair[1],t);
       const rooms=(e&&entryRooms(e,pair[1],settings))||trackRoomsFallback(pair[1],settings);
       rooms.forEach(function(r){ add(r,t); });
@@ -676,6 +679,7 @@ function unregisteredSubjects(exams,subjects){
       [['g1','1年'],['g2','2年'],['g3b','3年文'],['g3r','3年理']].forEach(function(pr){
         const sv=slot.subjects&&slot.subjects[pr[0]]; if(!sv||isRegularLabel(sv)) return;
         splitSubjects(sv).forEach(function(t){
+          if(isJugyoToken(t)) return;
           if(!findSubject(subjects,pr[1],t)&&!found[t]){ found[t]=true; list.push(t); }
         });
       });
@@ -1465,7 +1469,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV62';
+const LS_KEY='examSupervisorV63';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1474,6 +1478,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s62=JSON.parse(localStorage.getItem('examSupervisorV62')); if(s62&&s62.years&&s62.years[s62.currentYear]) return normalizeState(s62); }catch(e){}
   try{ const s61=JSON.parse(localStorage.getItem('examSupervisorV61')); if(s61&&s61.years&&s61.years[s61.currentYear]) return normalizeState(s61); }catch(e){}
   try{ const s60=JSON.parse(localStorage.getItem('examSupervisorV60')); if(s60&&s60.years&&s60.years[s60.currentYear]) return normalizeState(s60); }catch(e){}
   try{ const s59=JSON.parse(localStorage.getItem('examSupervisorV59')); if(s59&&s59.years&&s59.years[s59.currentYear]) return normalizeState(s59); }catch(e){}
@@ -2043,7 +2048,20 @@ function subjCellHtml(y,exam,si,f,val){
   const chips=cur.map(function(t){ return '<span class="chip">'+esc(t)+' <button class="chipx" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" data-t="'+esc(t)+'">×</button></span>'; }).join(' ');
   const opts=(y.subjects||[]).filter(function(s2){ return tracks.indexOf(s2.track)>=0&&s2.name&&cur.indexOf(s2.name)<0; })
     .map(function(s2){ return '<option value="'+esc(s2.name)+'">'+esc(s2.name)+'</option>'; }).join('');
-  return '<td>'+chips+' <select class="subj-sel" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'"><option value="">＋追加</option>'+opts+'</select></td>';
+  return '<td>'+chips+' <select class="subj-sel" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'"><option value="">＋追加</option><option value="__JUGYO__">授業</option>'+opts+'</select></td>';
+}
+function openJugyoPicker(examId, si, f){
+  const dows=['月','火','水','木','金'];
+  openModal('授業の曜日を選んでください', dows.map(function(dw){ return { label:dw+'曜', fn:function(){
+    openModal('授業の時限を選んでください', ['①','②','③','④','⑤','⑥'].map(function(pc){ return { label:pc, fn:function(){
+      const y=curYear(); const ex=y.exams.find(function(e){ return e.id===examId; }); if(!ex) return;
+      const sl=ex.slots[si]; if(!sl) return; if(!sl.subjects) sl.subjects={};
+      const cur=splitSubjects(sl.subjects[f]); const tok=dw+pc;
+      if(cur.indexOf(tok)<0) cur.push(tok);
+      sl.subjects[f]=cur.length?cur.join('\n'):null;
+      saveState(); render();
+    } }; }));
+  } }; }));
 }
 function markPlanDirty(){ planDirty=true; planDirtyYear=state.currentYear; const m=$('updPlanMsg'); if(m) m.textContent='未更新の変更があります'; }
 function renderPlan(){
@@ -2079,6 +2097,7 @@ function renderPlan(){
     sel.addEventListener('change',function(){
       if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
       if(!sel.value) return;
+      if(sel.value==='__JUGYO__'){ openJugyoPicker(sel.dataset.exam, parseInt(sel.dataset.si,10), sel.dataset.f); sel.value=''; return; }
       const ex=y.exams.find(function(e){ return e.id===sel.dataset.exam; }); if(!ex) return;
       const sl=ex.slots[parseInt(sel.dataset.si,10)]; if(!sl) return;
       if(!sl.subjects) sl.subjects={};
