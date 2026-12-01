@@ -114,6 +114,15 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .modal.big .box h3{font-size:22px;margin-bottom:16px}
 .modal.big .opt{font-size:18px;padding:16px 14px;margin:8px 0}
 .modal.big #modalCancel{font-size:16px;padding:12px 14px;margin-top:8px}
+.wizmodal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:40}
+.wizmodal.open{display:flex;align-items:center;justify-content:center}
+.wizbox{background:#fff;border-radius:10px;width:min(96vw,1020px);height:min(94vh,920px);display:flex;flex-direction:column;padding:14px 16px}
+.wizhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.wizbox h3{margin:4px 0 10px;font-size:17px}
+.wizbody{flex:1;overflow:auto}
+.wizfoot{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #e3e8ee;margin-top:8px}
+.wizmodal .opt{display:block;width:100%;text-align:left;margin:6px 0;font-size:16px;padding:12px 14px}
+@media print{ .wizmodal{display:none!important} }
 .modal-desc{font-size:15px;line-height:1.7;margin:0 0 12px}
 .modal .opt.go{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:bold}
 .modal .opt.back2{background:#ef6c00;border-color:#ef6c00;color:#fff}
@@ -329,6 +338,31 @@ input[type=file]{font-size:13px}
 </main>
 </div>
 
+<div class="wizmodal" id="wizModal"><div class="wizbox">
+  <div class="wizhead"><div class="steps" id="wizSteps"></div><button id="wizClose">× 閉じる</button></div>
+  <h3 id="wizTitle"></h3>
+  <div class="wizbody" id="wizBody">
+    <div id="wizPanelsHost"></div>
+    <div class="wizpane" id="wizPaneMethod" style="display:none">
+      <p>○・休・出・授・×の入力方法を選んでください。</p>
+      <button class="opt go" id="wizBtnExcel">Excelで読み込む</button>
+      <button class="opt" id="wizBtnDirect">表に直接入力する</button>
+    </div>
+    <div class="wizpane" id="wizPaneExcel" style="display:none">
+      <p>○・休・出・授・×を記入した教員別表Excelを読み込みます。まだ作っていない場合は、ひな型をダウンロードして記入してから読み込んでください。</p>
+      <button class="opt go" id="wizBtnLoad">Excelを読み込む</button>
+      <button class="opt" id="wizBtnTpl">ひな型をダウンロード</button>
+      <p class="small" id="wizExcelMsg"></p>
+      <p class="small">読み込んだら、右下の「次へ」で自動割当へ進みます。読み込まずに進むこともできます。</p>
+    </div>
+    <div class="wizpane" id="wizPaneAssign" style="display:none">
+      <p>事前記入をもとに、教室監督・待機1・待機2・会議室を自動で割り当てます（監督数がほぼ均等になるように調整します）。</p>
+      <button class="opt go" id="wizBtnAuto">自動割当を開始する</button>
+      <div id="wizAssignMsg"></div>
+    </div>
+  </div>
+  <div class="wizfoot"><button id="wizBack">← 戻る</button><button id="wizNext" class="primary">次へ →</button></div>
+</div></div>
 <div class="modal" id="modal"><div class="box"><h3 id="modalTitle"></h3><div id="modalOpts"></div><button class="opt" id="modalCancel">キャンセル</button></div></div>
 <div class="modal" id="yearModal"><div class="box"><h3>年度を選択</h3><p><select id="yearSelect" style="font-size:16px;padding:6px;min-width:180px"></select> <button class="primary" id="btnOpenYear">この年度で開く</button></p>
 <p><input type="text" id="newYear" placeholder="例：2027" size="8"> 年度を <button id="btnAddYear">追加</button></p>
@@ -1375,7 +1409,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV55';
+const LS_KEY='examSupervisorV56';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1384,6 +1418,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s55=JSON.parse(localStorage.getItem('examSupervisorV55')); if(s55&&s55.years&&s55.years[s55.currentYear]) return normalizeState(s55); }catch(e){}
   try{ const s54=JSON.parse(localStorage.getItem('examSupervisorV54')); if(s54&&s54.years&&s54.years[s54.currentYear]) return normalizeState(s54); }catch(e){}
   try{ const s53=JSON.parse(localStorage.getItem('examSupervisorV53')); if(s53&&s53.years&&s53.years[s53.currentYear]) return normalizeState(s53); }catch(e){}
   try{ const s52=JSON.parse(localStorage.getItem('examSupervisorV52')); if(s52&&s52.years&&s52.years[s52.currentYear]) return normalizeState(s52); }catch(e){}
@@ -1470,6 +1505,7 @@ function render(){
   document.querySelectorAll('.view').forEach(function(v){ v.style.display='none'; v.classList.remove('printtarget'); });
   const view=$('view-'+currentView); if(view){ view.style.display='block'; view.classList.add('printtarget'); }
   refreshBackupWarn();
+  if(typeof wizOpen!=='undefined'&&wizOpen&&wizStage==='excel'){ const um=$('uploadMsg'), wm=$('wizExcelMsg'); if(um&&wm&&um.textContent) wm.textContent=um.textContent; }
   if(currentView==='exam') renderExam();
   else if(currentView==='post') renderPost();
   else if(currentView==='totals') renderTotals();
@@ -1486,6 +1522,7 @@ function renderExamSteps(exam,st){
   const steps=['考査を選ぶ','○・休などを入力','自動割当','一覧で確認','確定'];
   const doneAll=!!(st&&st.confirmed);
   el.innerHTML=steps.map(function(t,i){ const n=i+1; const cls=doneAll?'done':(n<examStep?'done':(n===examStep?'cur':'')); return '<button type="button" class="step '+cls+'" data-go="'+n+'"><span class="stepnum">'+n+'</span>'+(cls==='done'?'✓ ':'')+t+'</button>'; }).join('<span class="steparrow">→</span>');
+  const wz=$('wizSteps'); if(wz) wz.innerHTML=el.innerHTML;
 }
 function examOutline(exam){
   if(!exam.slots.length) return 'コマがまだ登録されていません。「基本設定」の年間計画で時間割を登録してください。';
@@ -2312,8 +2349,8 @@ function doAuto(){
   ], desc);
 }
 $('btnShuffle').addEventListener('click',doAuto);
-$('btnStep2Next').addEventListener('click',openAssignModal);
-$('btnStep2NextTop').addEventListener('click',openAssignModal);
+$('btnStep2Next').addEventListener('click',function(){ if(wizOpen){ setWizStage('assign'); return; } openAssignModal(); });
+$('btnStep2NextTop').addEventListener('click',function(){ if(wizOpen){ setWizStage('assign'); return; } openAssignModal(); });
 function openStep2Guide(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   if(examStateOf(y,exam.id).confirmed) return;
@@ -2324,7 +2361,76 @@ function openStep2Guide(){
     {label:'閉じて表に入力する', cls:'', fn:function(){}}
   ],'○・休・出・授・×を入力する画面です。表をタップして直接入力するか、Excelから読み込めます。入力が不要な考査なら、そのまま自動割当へ進めます。');
 }
-$('btnStep1Next').addEventListener('click',function(){ examStep=2; render(); openStep2Guide(); });
+$('btnStep1Next').addEventListener('click',function(){ if(wizOpen){ setWizStage('method'); return; } examStep=2; render(); openStep2Guide(); });
+
+// ---------- popup wizard ----------
+let wizOpen=false, wizStage='select';
+const WIZ_STEP={select:1, method:2, excel:2, input:2, assign:3, check:4, confirm:5};
+const WIZ_TITLE={select:'① 考査を選ぶ', method:'② ○・休などを入力', excel:'② ○・休などを入力', input:'② ○・休などを入力', assign:'③ 自動割当', check:'④ 一覧で確認', confirm:'⑤ 確定'};
+const WIZ_NEXT={select:'次へ：入力へ →', method:'次へ：表に直接入力 →', excel:'次へ：自動割当 →', input:'次へ：自動割当 →', assign:'次へ：一覧で確認 →', check:'次へ：確定 →', confirm:''};
+function detachWizard(){ $('examMain').appendChild($('examPanels')); }
+function openWizard(stage){
+  if(!curExam()){ currentView='exam'; render(); return; }
+  wizOpen=true;
+  $('wizPanelsHost').appendChild($('examPanels'));
+  $('wizModal').classList.add('open');
+  currentView='exam';
+  setWizStage(stage||'select');
+}
+function closeWizard(){
+  wizOpen=false;
+  $('wizModal').classList.remove('open');
+  detachWizard();
+  currentView='home'; render();
+}
+function setWizStage(stage){
+  wizStage=stage;
+  const y=curYear(), exam=curExam();
+  const st=exam?examStateOf(y,exam.id):null;
+  examStep=WIZ_STEP[stage];
+  $('wizPanelsHost').style.display=(stage==='method'||stage==='excel'||stage==='assign')?'none':'';
+  $('wizPaneMethod').style.display=stage==='method'?'':'none';
+  $('wizPaneExcel').style.display=stage==='excel'?'':'none';
+  $('wizPaneAssign').style.display=stage==='assign'?'':'none';
+  $('wizTitle').textContent=WIZ_TITLE[stage];
+  $('wizBack').style.visibility=stage==='select'?'hidden':'visible';
+  const nx=$('wizNext');
+  nx.style.display=stage==='confirm'?'none':'';
+  nx.textContent=WIZ_NEXT[stage];
+  nx.disabled=(stage==='assign'&&!(st&&Object.keys(st.assignments||{}).length));
+  render();
+}
+$('wizClose').addEventListener('click',closeWizard);
+$('wizBack').addEventListener('click',function(){
+  const back={method:'select', excel:'method', input:'method', assign:'input', check:'input', confirm:'check'};
+  if(back[wizStage]) setWizStage(back[wizStage]);
+});
+$('wizNext').addEventListener('click',function(){
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  const st=examStateOf(y,exam.id);
+  if(wizStage==='select'){ if(st.confirmed){ warnIfConfirmed(); return; } setWizStage('method'); }
+  else if(wizStage==='method') setWizStage('input');
+  else if(wizStage==='excel') setWizStage('assign');
+  else if(wizStage==='input') setWizStage('assign');
+  else if(wizStage==='assign') setWizStage('check');
+  else if(wizStage==='check') setWizStage('confirm');
+});
+$('wizBtnExcel').addEventListener('click',function(){ setWizStage('excel'); });
+$('wizBtnDirect').addEventListener('click',function(){ setWizStage('input'); });
+$('wizBtnLoad').addEventListener('click',function(){ $('fileInput').click(); });
+$('wizBtnTpl').addEventListener('click',function(){ $('btnTplSheet').click(); });
+$('wizBtnAuto').addEventListener('click',function(){
+  if(guardLocked()) return;
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  const st=examStateOf(y,exam.id);
+  const eObj=examForAssign(y,exam);
+  const res=autoAssign(eObj, st.prefill, Math.random, cfgOf(y));
+  st.assignments=res.assignments; st.mobilized={}; saveState();
+  const counts=computeCounts(eObj, st.assignments);
+  const w=computeWarnings(eObj, st.assignments, cfgOf(y));
+  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>';
+  setWizStage('assign');
+});
 $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; const y=curYear(), exam=curExam(); if(!exam) return; const stc=examStateOf(y,exam.id); stc.assignments={}; stc.mobilized={}; saveState(); render(); });
 $('btnConfirm').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
@@ -2340,21 +2446,20 @@ $('cardSettings').addEventListener('click',function(){ clearSettingsDirty(); cur
 function resumeWipExam(y,exam){
   state.currentExamId=exam.id; saveState();
   const st=examStateOf(y,exam.id);
-  examStep=Object.keys(st.assignments||{}).length?4:2;
-  currentView='exam'; render();
+  openWizard(Object.keys(st.assignments||{}).length?'check':'input');
 }
 function warnIfConfirmed(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   if(!examStateOf(y,exam.id).confirmed) return;
   openModal('選択した考査は確定済みです',[
-    {label:'実動処理・確定解除へ', cls:'go', fn:function(){ postExamId=exam.id; postMode=null; postSel=null; currentView='post'; render(); }},
+    {label:'実動処理・確定解除へ', cls:'go', fn:function(){ if(wizOpen){ wizOpen=false; $('wizModal').classList.remove('open'); detachWizard(); } postExamId=exam.id; postMode=null; postSel=null; currentView='post'; render(); }},
     {label:'閉じる', cls:'', fn:function(){}}
   ],'この考査は確定済みのため、監督表作成の画面では作業できません。再編集を行う場合は「実動処理・確定解除」から確定解除を行ってください。');
 }
 function openWipPopup(){
   const y=curYear();
   const wip=y.exams.filter(function(e){ return examInProgress(y,e); });
-  if(!wip.length){ examStep=1; currentView='exam'; render(); return; }
+  if(!wip.length){ openWizard('select'); return; }
   const names=wip.map(function(e){ return e.name; }).join('、');
   openModal('作成途中の考査（'+names+'）があります。作業を再開しますか？',[
     {label:'はい', cls:'go', fn:function(){
@@ -2363,13 +2468,13 @@ function openWipPopup(){
     }},
     {label:'いいえ', cls:'', fn:function(){
       openModal('新規で考査監督表を作成しますか？',[
-        {label:'新規で作成する', cls:'go', fn:function(){ examStep=1; currentView='exam'; render(); }},
+        {label:'新規で作成する', cls:'go', fn:function(){ openWizard('select'); }},
         {label:'作成途中の考査の作業データを削除する', cls:'danger', fn:function(){
           const btns=wip.map(function(e){ return {label:e.name, cls:'danger', fn:function(){
             if(confirm('「'+e.name+'」の事前記入・割当をすべて消して、最初からやり直しますか？')){
               resetExamWork(y,e); state.currentExamId=e.id; saveState();
               if(y.exams.some(function(x){ return examInProgress(y,x); })) openWipPopup();
-              else { examStep=1; currentView='exam'; render(); }
+              else { openWizard('select'); }
             }
           }}; });
           openModal('どの考査の作業データを削除しますか？', btns);
@@ -2383,12 +2488,11 @@ $('cardExam').addEventListener('click',function(){
   const y=curYear();
   const wip=y.exams.filter(function(e){ return examInProgress(y,e); });
   if(wip.length){ openWipPopup(); return; }
-  const exam=curExam();
-  examStep=1;
-  currentView='exam'; render();
+  openWizard('select');
 });
-document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click',function(){ examStep=parseInt(b.dataset.go,10)||1; render(); }); });
-$('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
+document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click',function(){ const g=parseInt(b.dataset.go,10)||1; if(wizOpen){ setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); return; } examStep=g; render(); }); });
+$('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(wizOpen){ setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); return; } if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
+$('wizSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); } });
 $('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; postExamId=null; currentView='post'; render(); });
 $('cardTotals').addEventListener('click',function(){ currentView='totals'; render(); });
 $('btnBackupSave').addEventListener('click',exportBackup);
