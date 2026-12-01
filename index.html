@@ -347,6 +347,7 @@ const DEFAULT_MASTER=[
 function splitSubjects(s){ if(!s) return []; return String(s).split(/[\n・／\/、]/).map(function(x){return x.trim();}).filter(Boolean); }
 function isRegularLabel(s){ return /^[月火水木金土日][①②③④]/.test(String(s||'')); }
 function fw2hw(s){ return String(s==null?'':s).replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }); }
+function normStr(s){ return fw2hw(String(s==null?'':s)).replace(/－/g,'-').replace(/：/g,':').replace(/／/g,'/'); }
 function matchMaster(token,row,master){
   let best=null;
   const tk=fw2hw(String(token==null?'':token));
@@ -460,6 +461,7 @@ function autoAssign(exam,prefill,rand,cfg){
   const circleDay={};
   for(let ti0=0;ti0<n;ti0++){ exam.slots.forEach(function(s0,si0){ if(markAt(prefill,ti0,si0)==='○') circleDay[ti0+'|'+s0.date]=1; }); }
   const supDay={};
+  const t2picks={};
   exam.slots.forEach(function(slot,si){
     const rooms=roomsForSlot(slot,cfg).rooms;
     const a={}; assignments[si]=a;
@@ -467,7 +469,19 @@ function autoAssign(exam,prefill,rand,cfg){
     const cand=[];
     for(let ti=0;ti<n;ti++){ if(!markAt(prefill,ti,si)) cand.push({ti:ti,r:rand(),rem:remaining(ti,si+1)}); }
     const used=new Set();
-    const roomCand=cand.slice().sort(function(x,y){
+    let t2pick=-1;
+    const kcand=cand.filter(function(o){ return exam.teachers[o.ti].division==='教務'; });
+    if(kcand.length){
+      const ks=kcand.slice().sort(function(x,y){
+        const tx=taiki2Sets[x.ti].size, ty=taiki2Sets[y.ti].size; if(tx!==ty) return tx-ty;
+        const hx=(supDay[x.ti+'|'+slot.date]||circleDay[x.ti+'|'+slot.date])?0:1, hy=(supDay[y.ti+'|'+slot.date]||circleDay[y.ti+'|'+slot.date])?0:1;
+        if(hx!==hy) return hx-hy;
+        if(counts[x.ti]!==counts[y.ti]) return counts[y.ti]-counts[x.ti];
+        return x.r-y.r;
+      });
+      t2pick=ks[0].ti;
+    }
+    const roomCand=cand.filter(function(o){ return o.ti!==t2pick; }).sort(function(x,y){
       if(counts[x.ti]!==counts[y.ti]) return counts[x.ti]-counts[y.ti];
       if(x.rem!==y.rem) return x.rem-y.rem;
       const dx=dayCount[x.ti+'|'+slot.date]||0, dy=dayCount[y.ti+'|'+slot.date]||0;
@@ -479,7 +493,7 @@ function autoAssign(exam,prefill,rand,cfg){
     if(si===firstP1){
       rooms.forEach(function(room){
         if(!/^[0-9]-[0-9]$/.test(room)) return;
-        for(let k2=0;k2<cand.length;k2++){ const o=cand[k2]; if(used.has(o.ti)) continue; if(exam.teachers[o.ti].gradeRole===room){ a[room]=o.ti; used.add(o.ti); counts[o.ti]++; dayCount[o.ti+'|'+slot.date]=(dayCount[o.ti+'|'+slot.date]||0)+1; supDay[o.ti+'|'+slot.date]=1; break; } }
+        for(let k2=0;k2<cand.length;k2++){ const o=cand[k2]; if(used.has(o.ti)||o.ti===t2pick) continue; if(exam.teachers[o.ti].gradeRole===room){ a[room]=o.ti; used.add(o.ti); counts[o.ti]++; dayCount[o.ti+'|'+slot.date]=(dayCount[o.ti+'|'+slot.date]||0)+1; supDay[o.ti+'|'+slot.date]=1; break; } }
       });
     }
     let ci=0;
@@ -487,8 +501,13 @@ function autoAssign(exam,prefill,rand,cfg){
       if(typeof a[room]==='number') return;
       while(ci<roomCand.length&&used.has(roomCand[ci].ti)) ci++;
       if(ci<roomCand.length){ const ti=roomCand[ci++].ti; a[room]=ti; used.add(ti); counts[ti]++; dayCount[ti+'|'+slot.date]=(dayCount[ti+'|'+slot.date]||0)+1; supDay[ti+'|'+slot.date]=1; }
-      else warnings.push({si:si,room:room,type:'room'});
     });
+    if(t2pick>=0&&!used.has(t2pick)){
+      const unfilled=rooms.filter(function(room){ return typeof a[room]!=='number'; });
+      if(unfilled.length){ const room=unfilled[0]; a[room]=t2pick; used.add(t2pick); counts[t2pick]++; dayCount[t2pick+'|'+slot.date]=(dayCount[t2pick+'|'+slot.date]||0)+1; supDay[t2pick+'|'+slot.date]=1; t2pick=-1; }
+    }
+    rooms.forEach(function(room){ if(typeof a[room]!=='number') warnings.push({si:si,room:room,type:'room'}); });
+    if(t2pick>=0){ t2picks[si]=t2pick; taiki2Sets[t2pick].add(slot.date); }
   });
   const standbyDay={};
   function hasDuty(ti,date){ return !!(supDay[ti+'|'+date]||circleDay[ti+'|'+date]||standbyDay[ti+'|'+date]); }
@@ -500,7 +519,12 @@ function autoAssign(exam,prefill,rand,cfg){
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number') used.add(a[k]); });
     const rest=[];
     for(let ti=0;ti<n;ti++){ if(!markAt(prefill,ti,si)&&!used.has(ti)) rest.push({ti:ti,r:rand()}); }
+    if(typeof t2picks[si]==='number'){
+      const ri=rest.findIndex(function(o){ return o.ti===t2picks[si]; });
+      if(ri>=0){ const ti=rest[ri].ti; a['待機2']=ti; standbyCounts[ti]++; standbyDay[ti+'|'+slot.date]=1; taiki2Sets[ti].add(slot.date); rest.splice(ri,1); }
+    }
     STANDBY_KEYS.forEach(function(k){
+      if(k==='待機2'&&typeof a['待機2']==='number') return;
       const pool=(k==='待機2')?rest.filter(function(o){ return exam.teachers[o.ti].division==='教務'; }):rest;
       if(!pool.length){ warnings.push({si:si,room:k,type:'standby'}); return; }
       const sorted=pool.slice().sort(function(x,y){
@@ -761,7 +785,7 @@ function effectivePrev(year,examId){
 function examForAssign(year,exam){
   const prev=effectivePrev(year,exam.id);
   const e=deepCopy(exam);
-  e.teachers=year.teachers.map(function(t,i){ return {name:t.name, role:roleText(t), gradeRole:t.gradeRole||'', subject:t.subject||'', prev:prev[i]||0}; });
+  e.teachers=year.teachers.map(function(t,i){ return {name:t.name, role:roleText(t), gradeRole:t.gradeRole||'', division:t.division||'', subject:t.subject||'', prev:prev[i]||0}; });
   return e;
 }
 function cfgOf(year){ return { settings:(year&&year.settings)||DEFAULT_SETTINGS, subjects:(year&&year.subjects)||[] }; }
@@ -1316,7 +1340,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV35';
+const LS_KEY='examSupervisorV37';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1325,6 +1349,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s36=JSON.parse(localStorage.getItem('examSupervisorV36')); if(s36&&s36.years&&s36.years[s36.currentYear]) return normalizeState(s36); }catch(e){}
+  try{ const s35=JSON.parse(localStorage.getItem('examSupervisorV35')); if(s35&&s35.years&&s35.years[s35.currentYear]) return normalizeState(s35); }catch(e){}
   try{ const s34=JSON.parse(localStorage.getItem('examSupervisorV34')); if(s34&&s34.years&&s34.years[s34.currentYear]) return normalizeState(s34); }catch(e){}
   try{ const s33=JSON.parse(localStorage.getItem('examSupervisorV33')); if(s33&&s33.years&&s33.years[s33.currentYear]) return normalizeState(s33); }catch(e){}
   try{ const s32=JSON.parse(localStorage.getItem('examSupervisorV32')); if(s32&&s32.years&&s32.years[s32.currentYear]) return normalizeState(s32); }catch(e){}
@@ -1909,11 +1935,21 @@ function renderTeachers(){
 function renderYearAdmin(){
   const box=$('yearAdminList'); box.innerHTML='';
   Object.keys(state.years).forEach(function(yr){
-    const b=document.createElement('button'); b.className='opt'; b.style.display='block'; b.style.margin='4px 0';
+    const row=document.createElement('div'); row.style.display='flex'; row.style.gap='8px'; row.style.alignItems='center'; row.style.margin='4px 0';
+    const b=document.createElement('button'); b.className='opt';
     b.textContent=yr+'年度'+(yr===state.currentYear?'（現在）':'');
     b.addEventListener('click',function(){ state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; saveState(); render(); });
-    box.appendChild(b);
+    const del=document.createElement('button'); del.className='opt danger'; del.textContent='削除';
+    del.addEventListener('click',function(){ deleteYear(yr); });
+    row.appendChild(b); row.appendChild(del); box.appendChild(row);
   });
+}
+function deleteYear(yr){
+  if(Object.keys(state.years).length<=1){ alert('最後の年度は削除できません。'); return; }
+  if(!confirm(yr+'年度を削除しますか？この年度の年間計画・監督表・累計はすべて消えます。元に戻せません。')) return;
+  delete state.years[yr];
+  if(state.currentYear===yr){ state.currentYear=Object.keys(state.years)[0]; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; }
+  saveState(); render();
 }
 // ---------- settings ----------
 function renderSettings(){
@@ -2115,7 +2151,7 @@ $('btnAddTeacher').addEventListener('click',function(){
   wireTeacherRow(tr);
   markTeachersDirty();
 });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV34'); localStorage.removeItem('examSupervisorV33'); localStorage.removeItem('examSupervisorV32'); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV36'); localStorage.removeItem('examSupervisorV35'); localStorage.removeItem('examSupervisorV34'); localStorage.removeItem('examSupervisorV33'); localStorage.removeItem('examSupervisorV32'); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.currentYear; const m=$('updSettingsMsg'); if(m) m.textContent='未更新の変更があります'; }
 ['setG1','setG2','setTimeP1','setTimeP2','setTimeP3','setTimeP4'].forEach(function(id){
   $(id).addEventListener('change',function(){ markSettingsDirty(); });
@@ -2123,11 +2159,11 @@ function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.curren
 });
 $('btnUpdateSettings').addEventListener('click',function(){
   const y=curYear();
-  const split=function(v){ return v.split(/[,、]/).map(function(x){ return x.trim(); }).filter(Boolean); };
+  const split=function(v){ return v.split(/[,、，]/).map(function(x){ return normStr(x).trim(); }).filter(Boolean); };
   y.settings.g1rooms=split($('setG1').value);
   y.settings.g2rooms=split($('setG2').value);
-  y.settings.times.p1=$('setTimeP1').value; y.settings.times.p2=$('setTimeP2').value;
-  y.settings.times.p3=$('setTimeP3').value; y.settings.times.p4=$('setTimeP4').value;
+  y.settings.times.p1=normStr($('setTimeP1').value).trim(); y.settings.times.p2=normStr($('setTimeP2').value).trim();
+  y.settings.times.p3=normStr($('setTimeP3').value).trim(); y.settings.times.p4=normStr($('setTimeP4').value).trim();
   settingsDirty=false;
   saveState(); render();
   $('updSettingsMsg').textContent='更新しました';
@@ -2135,15 +2171,15 @@ $('btnUpdateSettings').addEventListener('click',function(){
 $('btnUpdatePlan').addEventListener('click',function(){
   const y=curYear(); const area=$('planArea');
   area.querySelectorAll('.exam-name').forEach(function(inp){
-    const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex) ex.name=inp.value;
+    const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex) ex.name=fw2hw(inp.value);
   });
   area.querySelectorAll('.slot-in').forEach(function(inp){
     const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
     const s=ex.slots[parseInt(inp.dataset.si,10)]; if(!s) return;
     const f=inp.dataset.f;
-    if(f==='date') s.date=inp.value;
-    else if(f==='period') s.period=parseInt(inp.value,10)||1;
-    else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(inp.value); }
+    if(f==='date') s.date=normStr(inp.value).trim();
+    else if(f==='period') s.period=parseInt(fw2hw(inp.value),10)||1;
+    else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(fw2hw(inp.value)); }
   });
   planDirty=false;
   saveState(); render();
@@ -2159,19 +2195,19 @@ $('btnUpdateTeachers').addEventListener('click',function(){
   rows.forEach(function(tr){
     const ni=tr.querySelector('.t-in'); if(!ni) return;
     const get=function(f){ const el=tr.querySelector('[data-f="'+f+'"]'); return el?el.value:''; };
-    if(ni.dataset.ti.charAt(0)==='n'){ news.push({name:get('name')||'新しい教員', gradeRole:get('gradeRole'), division:get('division'), subject:get('subject'), total:0}); return; }
+    if(ni.dataset.ti.charAt(0)==='n'){ news.push({name:fw2hw(get('name'))||'新しい教員', gradeRole:get('gradeRole'), division:get('division'), subject:get('subject'), total:0}); return; }
     const ti=parseInt(ni.dataset.ti,10);
     if(tr.classList.contains('pendel')) return;
     const t=y.teachers[ti]; if(!t) return;
     const oldGr=t.gradeRole;
-    t.name=get('name'); t.gradeRole=get('gradeRole'); t.division=get('division'); t.subject=get('subject');
+    t.name=fw2hw(get('name')); t.gradeRole=get('gradeRole'); t.division=get('division'); t.subject=get('subject');
     if(t.gradeRole!==oldGr&&LEADER_DIVISION[t.gradeRole]) t.division=LEADER_DIVISION[t.gradeRole];
   });
   news.forEach(function(nt){ if(LEADER_DIVISION[nt.gradeRole]&&!nt.division) nt.division=LEADER_DIVISION[nt.gradeRole]; y.teachers.push(nt); });
   dels.sort(function(a,b){ return b-a; }).forEach(function(ti){ deleteTeacherRemap(y,ti); });
   teachersDirty=false;
   saveState(); render();
-  $('updTeachersMsg').textContent='更新しました';
+  openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]);
 });
 $('btnUpdateRooms').addEventListener('click',function(){
   const y=curYear(); if(!y.subjects) y.subjects=[];
@@ -2186,11 +2222,11 @@ $('btnUpdateRooms').addEventListener('click',function(){
     const nameEl=tr.querySelector('input.m-in[data-f="name"]');
     const trackEl=tr.querySelector('.m-sel');
     const cs=roomCellState(tr);
-    const rooms=cs.mode==='auto'?null:cs.rooms;
-    if(key.charAt(0)==='n'){ news.push({name:nameEl?nameEl.value:'', track:trackEl?trackEl.value:'3年共通', rooms:rooms}); return; }
+    const rooms=cs.mode==='auto'?null:(cs.rooms||[]).map(function(r){ return normStr(r).trim(); }).filter(Boolean);
+    if(key.charAt(0)==='n'){ news.push({name:normStr(nameEl?nameEl.value:''), track:trackEl?trackEl.value:'3年共通', rooms:rooms}); return; }
     if(tr.classList.contains('pendel')) return;
     const m=y.subjects[parseInt(key,10)]; if(!m) return;
-    m.name=nameEl?nameEl.value:''; m.track=trackEl?trackEl.value:m.track; m.rooms=rooms;
+    m.name=normStr(nameEl?nameEl.value:''); m.track=trackEl?trackEl.value:m.track; m.rooms=rooms;
   });
   news.forEach(function(nm){ y.subjects.push(nm); });
   dels.sort(function(a,b){ return b-a; }).forEach(function(mi){ y.subjects.splice(mi,1); });
@@ -2546,7 +2582,7 @@ $('yearBadge').addEventListener('click',openYearModal);
 $('btnOpenYear').addEventListener('click',openSelectedYear);
 $('yearCancel').addEventListener('click',closeYearModal);
 function addYear(v){
-  v=String(v||'').trim(); if(!v){ alert('年度（例：2027）を入力してください'); return false; }
+  v=fw2hw(String(v||'')).trim(); if(!v){ alert('年度（例：2027）を入力してください'); return false; }
   if(state.years[v]){ alert('その年度は既にあります'); return false; }
   state.years[v]=createYearFrom(curYear());
   state.currentYear=v; state.currentExamId=null;
