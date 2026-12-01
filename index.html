@@ -39,11 +39,11 @@ main{padding:12px 14px 30px}
 #printClassArea{display:none}
 #printClassArea h2{font-size:16pt;margin:0 0 6px;color:#000}
 #printClassArea table{table-layout:fixed;font-size:10.5pt}
-#printClassArea th,#printClassArea td{border:1px solid #333;color:#000;padding:2px 4px;text-align:left;white-space:normal;word-break:break-all}
+#printClassArea th,#printClassArea td{border:1px solid #333;color:#000;padding:2px 4px;text-align:center;white-space:normal;word-break:break-all}
 #printClassArea th{background:#e8e8e8}
 #printClassArea .slothead{background:#dbe7f3;font-weight:bold}
 #printClassArea td.centry{vertical-align:top;height:15mm}
-#printClassArea th.roomhead{text-align:left;white-space:nowrap}
+#printClassArea th.roomhead{white-space:nowrap}
 #printClassArea .sb{font-size:9pt;color:#333;white-space:nowrap}
 #printClassArea .nm{font-size:10.5pt;white-space:nowrap}
 #printClassArea .tm{font-weight:normal;font-size:8.5pt}
@@ -55,6 +55,8 @@ main{padding:12px 14px 30px}
 #printArea .supsubj{font-size:75%;color:#333;white-space:nowrap}
 #printArea th{background:#e8e8e8}
 #printArea td.sum,#printArea th.sum{background:#f3f6fa;font-weight:bold}
+#printArea th.sum{white-space:nowrap;padding-left:1px;padding-right:1px}
+#printArea td.sum{padding-left:1px;padding-right:1px}
 #printArea tr.daterow th{height:8mm}
 #printArea tr.periodrow th{height:6mm}
 #printArea tr.subjrow th,#printArea tr.subjrow td{height:6.5mm;font-size:85%}
@@ -68,14 +70,14 @@ main{padding:12px 14px 30px}
 #printClassArea td.dR,#printClassArea th.dR{border-right:2.5px solid #000}
 #printClassArea td.gT,#printClassArea th.gT{border-top:2.5px solid #000}
 #printClassArea td.gB,#printClassArea th.gB{border-bottom:2.5px solid #000}
-#printArea th.glabel{text-align:left}
-#printArea td.subjcell{text-align:left}
+#printArea th.glabel{text-align:center}
+#printArea td.subjcell{text-align:center}
 #printArea td.subjcell span{white-space:nowrap}
 #printArea td.subjcell.multi{font-size:68%;line-height:1.4}
 table{border-collapse:collapse;background:#fff;width:100%}
 th,td{border:1px solid #c9d1d9;padding:3px 4px;text-align:center;white-space:nowrap;font-size:12.5px}
 th{background:#dbe7f3}
-td.name,th.name{text-align:left;white-space:nowrap}
+td.name,th.name{text-align:center;white-space:nowrap}
 td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
@@ -1345,7 +1347,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV38';
+const LS_KEY='examSupervisorV39';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1354,6 +1356,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s38=JSON.parse(localStorage.getItem('examSupervisorV38')); if(s38&&s38.years&&s38.years[s38.currentYear]) return normalizeState(s38); }catch(e){}
   try{ const s37=JSON.parse(localStorage.getItem('examSupervisorV37')); if(s37&&s37.years&&s37.years[s37.currentYear]) return normalizeState(s37); }catch(e){}
   try{ const s36=JSON.parse(localStorage.getItem('examSupervisorV36')); if(s36&&s36.years&&s36.years[s36.currentYear]) return normalizeState(s36); }catch(e){}
   try{ const s35=JSON.parse(localStorage.getItem('examSupervisorV35')); if(s35&&s35.years&&s35.years[s35.currentYear]) return normalizeState(s35); }catch(e){}
@@ -1523,18 +1526,18 @@ function renderClassList(y,exam,st){
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
   const di=slotDateInfo(exam.slots);
   function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
-  let h='<tr><th rowspan="2" style="text-align:left">教室</th>';
+  let h='<tr><th rowspan="2">教室</th>';
   days.forEach(function(dy){ h+='<th class="dL dR" colspan="'+dy.count+'">'+esc(dy.date)+'</th>'; });
   h+='</tr><tr>';
   exam.slots.forEach(function(sl,si){ h+='<th class="'+dCls(si).trim()+'">'+sl.period+'限</th>'; });
   h+='</tr>';
   const gcs=roomGroupClasses(mx.rooms);
   mx.rooms.forEach(function(room,ri){
-    h+='<tr><th class="'+gcs[ri].trim()+'" style="text-align:left">'+esc(room)+'</th>';
+    h+='<tr><th class="'+gcs[ri].trim()+'">'+esc(room)+'</th>';
     mx.perSlot.forEach(function(map,si){
       const e=map[room];
       if(!e){ h+='<td class="'+(dCls(si)+gcs[ri]).trim()+'"></td>'; return; }
-      h+='<td class="'+(dCls(si)+gcs[ri]).trim()+'" style="text-align:left"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
+      h+='<td class="'+(dCls(si)+gcs[ri]).trim()+'"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
     });
     h+='</tr>';
   });
@@ -1643,6 +1646,7 @@ function renderPrintTable(y,exam,st){
   h+='</table>';
   el.innerHTML=h;
   el.querySelectorAll('td.name').forEach(function(td){ fitEl(td, nameW-4, fs, false); });
+  el.querySelectorAll('th.sum').forEach(function(th){ fitEl(th, sumW-1, fs, true); });
   el.querySelectorAll('.suproom').forEach(function(dv){ fitEl(dv, slotW-2, fs, false); });
   el.querySelectorAll('.supsubj').forEach(function(dv){
     if(textWidthMm(dv.textContent, fs*0.75, false)>slotW-2){
