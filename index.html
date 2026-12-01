@@ -107,7 +107,8 @@ td.sup{cursor:pointer;background:#e8f3e8;min-width:110px}
 td.sup.none{background:#fdecea;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.open{display:flex}
-.modal .box{background:#fff;border-radius:10px;padding:16px;max-width:92vw;max-height:85vh;overflow:auto;min-width:280px}
+.modal .box{background:#fff;border-radius:10px;padding:16px;max-width:92vw;max-height:85vh;overflow:auto;min-width:280px;border-top:5px solid #1f4e79}
+.modal .box h3{color:#1f4e79}
 .modal .box h3{margin:0 0 10px;font-size:15px}
 .modal .opt{display:block;width:100%;text-align:left;margin:4px 0}
 .modal.big .box{min-width:min(92vw,540px);padding:28px 26px}
@@ -116,19 +117,31 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .modal.big #modalCancel{font-size:16px;padding:12px 14px;margin-top:8px}
 .wizmodal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:40}
 .wizmodal.open{display:flex;align-items:center;justify-content:center}
-.wizbox{background:#fff;border-radius:10px;width:min(96vw,1020px);height:min(94vh,920px);display:flex;flex-direction:column;padding:14px 16px}
+.wizbox{background:#f4f6f8;border-radius:10px;width:min(96vw,1020px);height:min(94vh,920px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.wiztop{background:#1f4e79;color:#fff;padding:10px 14px 12px}
+.wiztop .wiztitlerow h3{color:#fff}
+#wizClose{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65)}
+#wizModal .step{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.35);color:#cfdce8}
+#wizModal .step .stepnum{background:rgba(255,255,255,.25);color:#fff}
+#wizModal .step.cur{background:#fff;border-color:#fff;color:#1f4e79;box-shadow:0 1px 5px rgba(0,0,0,.35)}
+#wizModal .step.cur .stepnum{background:#1f4e79;color:#fff}
+#wizModal .step.done{background:#e8f3e8;border-color:#9c9;color:#256029}
+#wizModal .step.done .stepnum{background:#2e7d32;color:#fff}
+#wizModal .steparrow{color:#9db8cc}
+#wizModal .opt{border:1px solid #b9cfe2;background:#fff}
+#wizModal .opt:hover{background:#eaf2fa}
 .wizhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .wizbox h3{margin:4px 0 10px;font-size:17px}
 .wiztitlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .wiztitlerow h3{margin:6px 0}
 #wizModal .estep>h3:first-child{display:none}
 #wizModal .estep .stepnav{display:none}
-.wizbody{flex:1;overflow:auto}
-.wizfoot{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #e3e8ee;margin-top:8px}
+.wizbody{flex:1;overflow:auto;padding:12px 14px}
+.wizfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-top:2px solid #1f4e79}
 .wizmodal .opt{display:block;width:100%;text-align:left;margin:6px 0;font-size:16px;padding:12px 14px}
 @media print{ .wizmodal{display:none!important} }
 @media (max-width:640px){
-  .wizbox{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}
+  .wizbox{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0}
   .wizbox h3{font-size:19px}
   .wizbody{font-size:15px}
   .wizmodal .opt{font-size:17px;padding:14px}
@@ -359,8 +372,10 @@ input[type=file]{font-size:13px}
 </div>
 
 <div class="wizmodal" id="wizModal"><div class="wizbox">
+  <div class="wiztop">
   <div class="wizhead"><div class="steps" id="wizSteps"></div></div>
   <div class="wiztitlerow"><h3 id="wizTitle"></h3><button id="wizClose">× 閉じる</button></div>
+  </div>
   <div class="wizbody" id="wizBody">
     <div id="wizPanelsHost"></div>
     <div class="wizpane" id="wizPaneMethod" style="display:none">
@@ -1429,7 +1444,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV59';
+const LS_KEY='examSupervisorV60';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1438,6 +1453,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s59=JSON.parse(localStorage.getItem('examSupervisorV59')); if(s59&&s59.years&&s59.years[s59.currentYear]) return normalizeState(s59); }catch(e){}
   try{ const s58=JSON.parse(localStorage.getItem('examSupervisorV58')); if(s58&&s58.years&&s58.years[s58.currentYear]) return normalizeState(s58); }catch(e){}
   try{ const s57=JSON.parse(localStorage.getItem('examSupervisorV57')); if(s57&&s57.years&&s57.years[s57.currentYear]) return normalizeState(s57); }catch(e){}
   try{ const s56=JSON.parse(localStorage.getItem('examSupervisorV56')); if(s56&&s56.years&&s56.years[s56.currentYear]) return normalizeState(s56); }catch(e){}
