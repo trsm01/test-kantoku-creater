@@ -119,6 +119,10 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .wizbox{background:#fff;border-radius:10px;width:min(96vw,1020px);height:min(94vh,920px);display:flex;flex-direction:column;padding:14px 16px}
 .wizhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .wizbox h3{margin:4px 0 10px;font-size:17px}
+.wiztitlerow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wiztitlerow h3{margin:6px 0}
+#wizModal .estep>h3:first-child{display:none}
+#wizModal .estep .stepnav{display:none}
 .wizbody{flex:1;overflow:auto}
 .wizfoot{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #e3e8ee;margin-top:8px}
 .wizmodal .opt{display:block;width:100%;text-align:left;margin:6px 0;font-size:16px;padding:12px 14px}
@@ -234,10 +238,10 @@ input[type=file]{font-size:13px}
           <button class="stamp-btn" data-stamp="授">授</button>
           <button class="stamp-btn" data-stamp="×">×</button>
           <button class="stamp-btn" data-stamp="消">消す</button>
-          <span class="small" id="stampHint">ボタンを選ぶと、セルをタップするだけでその記号が入ります。同じ記号のセルをもう一度タップすると空欄に戻ります。選んだボタンをもう一度押すと、通常モード（タップでメニュー表示）に戻ります。</span>
+          <span class="small" id="stampHint">タップで記号が入ります。再タップで消えます。</span>
         </div>
         <div class="scroll"><table id="teacherTable"></table></div>
-        <p class="small">黄色セル＝事前記入（タップで変更）。待機1・会議室は、実際に動いたときだけ数えます（ステップ④で「実動」を付けます）。待機2は1日1回として合計に入ります。待機2は教務部の教員に割り当てます（空きがないコマは空欄になります）。</p>
+        <p class="small">黄色セル＝事前記入（タップで変更）。</p>
         <p class="stepnav noprint"><button data-go="1">← 戻る</button> <button class="primary" id="btnStep2Next">次へ：自動割当 →</button></p>
       </div>
       <div class="estep" id="estep4" style="display:none">
@@ -246,17 +250,17 @@ input[type=file]{font-size:13px}
         <div id="assignSummary"></div>
         <div id="warnArea"></div>
         <div class="scroll"><table id="teacherTable2"></table></div>
-        <p class="small">セルをタップすると、そのコマの監督者を選び直したり、○・休などの記入を変更できます。待機1・会議室のセルでは「実動として数える」も選べます（実際に動いた場合だけ付けてください。臨時の欄に数えます）。</p>
+        <p class="small">セルをタップすると選び直しや記入の変更ができます。待機1・会議室は「実動として数える」も選べます。</p>
         <h3 style="margin-top:20px">教室別一覧表</h3>
         <div class="scroll"><table id="classListTable"></table></div>
-        <p class="noprint"><button id="btnShuffle">再割当（シャッフル）</button> <button class="danger" id="btnClear">割当クリア</button> <span class="small">割り当て直すときは、上の手順バーの「3 自動割当」からもできます。</span></p>
+        <p class="noprint"><button id="btnShuffle">再割当（シャッフル）</button> <button class="danger" id="btnClear">割当クリア</button></p>
         <p class="stepnav noprint"><button data-go="2">← 戻る</button> <button class="primary" data-go="5">次へ：確定 →</button></p>
       </div>
       <div class="estep" id="estep5" style="display:none">
         <h3>⑤ 確定</h3>
         <p id="confirmInfo"></p>
         <p><button class="primary" id="btnConfirm">確定</button> <button id="btnPrint">印刷</button> <button id="btnExcel">Excel出力</button></p>
-        <p class="small">確定すると今回分（監督・臨時・出張・考係・待機2）が年度累計に加算され、表はロックされます。印刷・Excel出力は確定後でもできます。印刷では、1ページ目に監督表（A3縦向き・幅と文字サイズを自動調整）、2ページ目に教室別一覧表（A3縦向き）が出ます（どちらも同じ割当データから作るので、内容は必ず一致します）。用紙サイズはA3縦を指定しています。印刷ダイアログで用紙がA4になっている場合は、A3に切り替えてください。</p>
+        <p class="small">確定すると今回分が年度累計に加算され、表はロックされます。印刷はA3縦です（ダイアログでA4になっていたらA3に切り替えてください）。</p>
         <p class="stepnav noprint"><button data-go="4">← 戻る</button></p>
       </div>
       </div>
@@ -355,8 +359,8 @@ input[type=file]{font-size:13px}
 </div>
 
 <div class="wizmodal" id="wizModal"><div class="wizbox">
-  <div class="wizhead"><div class="steps" id="wizSteps"></div><button id="wizClose">× 閉じる</button></div>
-  <h3 id="wizTitle"></h3>
+  <div class="wizhead"><div class="steps" id="wizSteps"></div></div>
+  <div class="wiztitlerow"><h3 id="wizTitle"></h3><button id="wizClose">× 閉じる</button></div>
   <div class="wizbody" id="wizBody">
     <div id="wizPanelsHost"></div>
     <div class="wizpane" id="wizPaneMethod" style="display:none">
@@ -365,14 +369,14 @@ input[type=file]{font-size:13px}
       <button class="opt" id="wizBtnDirect">表に直接入力する</button>
     </div>
     <div class="wizpane" id="wizPaneExcel" style="display:none">
-      <p>○・休・出・授・×を記入した教員別表Excelを読み込みます。まだ作っていない場合は、ひな型をダウンロードして記入してから読み込んでください。</p>
+      <p>記入済みの教員別表Excelを読み込みます。</p>
       <button class="opt go" id="wizBtnLoad">Excelを読み込む</button>
       <button class="opt" id="wizBtnTpl">ひな型をダウンロード</button>
       <p class="small" id="wizExcelMsg"></p>
-      <p class="small">読み込んだら、右下の「次へ」で自動割当へ進みます。読み込まずに進むこともできます。</p>
+      <p class="small">読み込んだら右下の「次へ」へ。読み込まずに進むこともできます。</p>
     </div>
     <div class="wizpane" id="wizPaneAssign" style="display:none">
-      <p>事前記入をもとに、教室監督・待機1・待機2・会議室を自動で割り当てます（監督数がほぼ均等になるように調整します）。</p>
+      <p>事前記入をもとに自動で割り当てます。</p>
       <button class="opt go" id="wizBtnAuto">自動割当を開始する</button>
       <div id="wizAssignMsg"></div>
     </div>
@@ -1425,7 +1429,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV58';
+const LS_KEY='examSupervisorV59';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1434,6 +1438,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s58=JSON.parse(localStorage.getItem('examSupervisorV58')); if(s58&&s58.years&&s58.years[s58.currentYear]) return normalizeState(s58); }catch(e){}
   try{ const s57=JSON.parse(localStorage.getItem('examSupervisorV57')); if(s57&&s57.years&&s57.years[s57.currentYear]) return normalizeState(s57); }catch(e){}
   try{ const s56=JSON.parse(localStorage.getItem('examSupervisorV56')); if(s56&&s56.years&&s56.years[s56.currentYear]) return normalizeState(s56); }catch(e){}
   try{ const s55=JSON.parse(localStorage.getItem('examSupervisorV55')); if(s55&&s55.years&&s55.years[s55.currentYear]) return normalizeState(s55); }catch(e){}
