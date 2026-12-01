@@ -83,7 +83,8 @@ td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
-#postArea td.standby{cursor:pointer}
+#postArea td.postcell{cursor:pointer}
+#postArea td.postcell.sel{background:#d9ecd9;font-weight:bold;color:#256029}
 #classListTable td{vertical-align:middle}
 .upd{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:bold;padding:8px 24px;font-size:15px}
 tr.pendel td{opacity:.45}
@@ -225,7 +226,7 @@ input[type=file]{font-size:13px}
         <h3>⑤ 確定</h3>
         <p id="confirmInfo"></p>
         <p><button class="primary" id="btnConfirm">確定</button> <button id="btnPrint">印刷</button> <button id="btnExcel">Excel出力</button></p>
-        <p class="small">確定すると今回分（監督・臨時・出張・考係・待機2）が年度累計に加算され、表はロックされます。印刷・Excel出力は確定後でもできます。印刷では、1ページ目に監督表（A3縦向き・幅と文字サイズを自動調整）、2ページ目に教室別一覧表（A3縦向き）が出ます（どちらも同じ割当データから作るので、内容は必ず一致します）。</p>
+        <p class="small">確定すると今回分（監督・臨時・出張・考係・待機2）が年度累計に加算され、表はロックされます。印刷・Excel出力は確定後でもできます。印刷では、1ページ目に監督表（A3縦向き・幅と文字サイズを自動調整）、2ページ目に教室別一覧表（A3縦向き）が出ます（どちらも同じ割当データから作るので、内容は必ず一致します）。用紙サイズはA3縦を指定しています。印刷ダイアログで用紙がA4になっている場合は、A3に切り替えてください。</p>
         <p class="stepnav noprint"><button data-go="4">← 戻る</button></p>
       </div>
       </div>
@@ -233,8 +234,8 @@ input[type=file]{font-size:13px}
   </section>
   <section id="view-post" class="view" style="display:none">
     <h3>考査完了後の処理</h3>
-    <p class="small">確定済みの考査だけが選べます。待機1・会議室のセルをタップすると「実動」になり、監督数に+1されます（もう一度タップで取り消し）。</p>
     <p><select id="postExamSelect" style="font-size:16px;padding:6px"></select></p>
+    <p id="postModeBtns"><button class="primary" id="btnPostMob">実動処理</button> <button class="danger" id="btnPostUnconfirm2">確定解除</button></p>
     <div id="postArea"></div>
     <p id="postActions"></p>
   </section>
@@ -1365,7 +1366,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV43';
+const LS_KEY='examSupervisorV45';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1374,6 +1375,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s44=JSON.parse(localStorage.getItem('examSupervisorV44')); if(s44&&s44.years&&s44.years[s44.currentYear]) return normalizeState(s44); }catch(e){}
+  try{ const s43=JSON.parse(localStorage.getItem('examSupervisorV43')); if(s43&&s43.years&&s43.years[s43.currentYear]) return normalizeState(s43); }catch(e){}
   try{ const s42=JSON.parse(localStorage.getItem('examSupervisorV42')); if(s42&&s42.years&&s42.years[s42.currentYear]) return normalizeState(s42); }catch(e){}
   try{ const s41=JSON.parse(localStorage.getItem('examSupervisorV41')); if(s41&&s41.years&&s41.years[s41.currentYear]) return normalizeState(s41); }catch(e){}
   try{ const s40=JSON.parse(localStorage.getItem('examSupervisorV40')); if(s40&&s40.years&&s40.years[s40.currentYear]) return normalizeState(s40); }catch(e){}
@@ -1772,12 +1775,6 @@ function renderTeacherTable(y,exam,st,tableId,mode){
   tbl.querySelectorAll('td[data-ti]').forEach(function(td){
     td.addEventListener('click',function(){
       const ti=parseInt(td.dataset.ti,10), si=parseInt(td.dataset.si,10);
-      if(mode==='post'){
-        const a=(st.assignments&&st.assignments[si])||{};
-        let room=null; Object.keys(a).forEach(function(k){ if(a[k]===ti) room=k; });
-        if(room==='待機1'||room==='会議室') togglePostMobilized(y,exam,st,ti,si);
-        return;
-      }
       if(mode==='confirm'){
         const a=(st.assignments&&st.assignments[si])||{};
         let room=null; Object.keys(a).forEach(function(k){ if(a[k]===ti) room=k; });
@@ -1789,31 +1786,71 @@ function renderTeacherTable(y,exam,st,tableId,mode){
   });
 }
 let postExamId=null;
-function togglePostMobilized(y,exam,st,ti,si){
-  if(!st.confirmed||!st.snapshot) return;
-  const key=ti+':'+si; const was=!!st.mobilized[key];
-  if(was) delete st.mobilized[key]; else st.mobilized[key]=true;
-  const delta=was?-1:1;
-  const t=y.teachers[ti]; if(t) t.total=(t.total||0)+delta;
-  if(st.snapshot&&st.snapshot.counts) st.snapshot.counts[ti]=(st.snapshot.counts[ti]||0)+delta;
-  saveState(); render();
-}
+let postMode=null;
+let postSel=null;
 function renderPost(){
   const y=curYear();
   const conf=y.exams.filter(function(e){ return examStateOf(y,e.id).confirmed; });
   const sel=$('postExamSelect');
   sel.innerHTML=conf.map(function(e){ return '<option value="'+e.id+'">'+esc(e.name)+'</option>'; }).join('');
-  if(!conf.length){ $('postArea').innerHTML='<p class="small">確定済みの考査がありません。「監督表作成」で確定した考査がここに表示されます。</p>'; $('postActions').innerHTML=''; return; }
+  const btns=$('postModeBtns');
+  if(!conf.length){ btns.style.display='none'; $('postArea').innerHTML='<p class="small">確定済みの考査がありません。「監督表作成」で確定した考査がここに表示されます。</p>'; $('postActions').innerHTML=''; return; }
+  btns.style.display='';
   if(!conf.some(function(e){ return e.id===postExamId; })) postExamId=conf.some(function(e){ return e.id===state.currentExamId; })?state.currentExamId:conf[0].id;
   sel.value=postExamId;
   const exam=conf.filter(function(e){ return e.id===postExamId; })[0];
   const st=examStateOf(y,exam.id);
-  $('postArea').innerHTML='<div class="scroll"><table id="postTable"></table></div>';
-  renderTeacherTable(y,exam,st,'postTable','post');
-  $('postActions').innerHTML='<button class="danger" id="btnPostUnconfirm">この考査の確定を解除する</button> <span class="small">割当を変更したいときは、確定を解除してから「監督表作成」で直してください。</span>';
-  $('btnPostUnconfirm').addEventListener('click',function(){
-    if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); currentView='exam'; examStep=5; render(); }
+  if(postMode==='mob') renderPostMob(y,exam,st);
+  else { $('postArea').innerHTML=''; $('postActions').innerHTML=''; }
+}
+function renderPostMob(y,exam,st){
+  const eObj=examForAssign(y,exam), teachers=eObj.teachers;
+  const shortNames=shortNameMap(teachers);
+  if(!postSel){
+    postSel={};
+    exam.slots.forEach(function(sl,si){ ['待機1','会議室'].forEach(function(room){
+      const ti=(st.assignments[si]||{})[room];
+      if(typeof ti==='number'&&isMobilized(st,ti,si)) postSel[si+':'+ti]=true;
+    }); });
+  }
+  let h='<div class="scroll"><table><tr><th>区分</th>';
+  exam.slots.forEach(function(sl){ h+='<th>'+esc(sl.date)+'<br>'+sl.period+'限</th>'; });
+  h+='</tr>';
+  ['待機1','会議室'].forEach(function(room){
+    h+='<tr><th>'+room+'</th>';
+    exam.slots.forEach(function(sl,si){
+      const ti=(st.assignments[si]||{})[room];
+      if(typeof ti!=='number'){ h+='<td></td>'; return; }
+      const key=si+':'+ti; const sel2=!!postSel[key]; const mob=isMobilized(st,ti,si);
+      h+='<td class="postcell'+(sel2?' sel':'')+'" data-key="'+key+'">'+esc(shortNames[ti])+(mob&&sel2?'（実動）':'')+(mob&&!sel2?'（実動・取消）':'')+'</td>';
+    });
+    h+='</tr>';
   });
+  h+='</table></div>';
+  $('postArea').innerHTML=h;
+  $('postArea').querySelectorAll('td.postcell').forEach(function(td){
+    td.addEventListener('click',function(){ const k=td.dataset.key; if(postSel[k]) delete postSel[k]; else postSel[k]=true; renderPost(); });
+  });
+  $('postActions').innerHTML='<button class="primary" id="btnApplyMob">実動処理</button> <span class="small">選んだセルが実動として監督数に+1されます。実動済みのセルは、選択を外して「実動処理」を押すと取り消しになります。</span>';
+  $('btnApplyMob').addEventListener('click',function(){ applyPostMob(y,exam,st); });
+}
+function applyPostMob(y,exam,st){
+  let changed=0;
+  exam.slots.forEach(function(sl,si){
+    ['待機1','会議室'].forEach(function(room){
+      const ti=(st.assignments[si]||{})[room]; if(typeof ti!=='number') return;
+      const want=!!postSel[si+':'+ti]; const have=isMobilized(st,ti,si);
+      if(want===have) return;
+      const key=ti+':'+si;
+      if(want) st.mobilized[key]=true; else delete st.mobilized[key];
+      const delta=want?1:-1;
+      const t=y.teachers[ti]; if(t) t.total=(t.total||0)+delta;
+      if(st.snapshot&&st.snapshot.counts) st.snapshot.counts[ti]=(st.snapshot.counts[ti]||0)+delta;
+      changed++;
+    });
+  });
+  saveState(); postSel=null; render();
+  openModal(changed?('実動処理を行いました（'+changed+'件）'):'変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
 }
 function resetExamWork(y,exam){
   const st=examStateOf(y,exam.id); if(st.confirmed) return;
@@ -2202,7 +2239,7 @@ $('btnConfirm').addEventListener('click',function(){
   if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); render(); } }
   else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); } }
 });
-$('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; saveState(); render(); });
+$('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; saveState(); render(); warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){ currentView=b.dataset.basic; render(); }); });
   document.querySelectorAll('.backbasic').forEach(function(b){ b.addEventListener('click',function(){ currentView='basic'; render(); }); });
 $('btnHome').addEventListener('click',function(){ currentView='home'; render(); });
@@ -2212,6 +2249,14 @@ function resumeWipExam(y,exam){
   const st=examStateOf(y,exam.id);
   examStep=Object.keys(st.assignments||{}).length?4:2;
   currentView='exam'; render();
+}
+function warnIfConfirmed(){
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  if(!examStateOf(y,exam.id).confirmed) return;
+  openModal('選択した考査は確定済みです',[
+    {label:'③考査完了後の処理へ', cls:'go', fn:function(){ postExamId=exam.id; currentView='post'; render(); }},
+    {label:'閉じる', cls:'', fn:function(){}}
+  ],'この考査は確定済みのため、監督表作成の画面では作業できません。再編集を行う場合は「③考査完了後の処理」から確定解除を行ってください。');
 }
 function openWipPopup(){
   const y=curYear();
@@ -2225,7 +2270,7 @@ function openWipPopup(){
     }},
     {label:'いいえ', cls:'', fn:function(){
       openModal('新規で考査監督表を作成しますか？',[
-        {label:'新規で作成する', cls:'go', fn:function(){ examStep=1; currentView='exam'; render(); }},
+        {label:'新規で作成する', cls:'go', fn:function(){ examStep=1; currentView='exam'; render(); warnIfConfirmed(); }},
         {label:'作成途中の考査の作業データを削除する', cls:'danger', fn:function(){
           const btns=wip.map(function(e){ return {label:e.name, cls:'danger', fn:function(){
             if(confirm('「'+e.name+'」の事前記入・割当をすべて消して、最初からやり直しますか？')){
@@ -2246,12 +2291,17 @@ $('cardExam').addEventListener('click',function(){
   if(wip.length){ openWipPopup(); return; }
   const exam=curExam();
   if(exam){ const st=examStateOf(y,exam.id); examStep=st.confirmed?5:1; } else examStep=1;
-  currentView='exam'; render();
+  currentView='exam'; render(); warnIfConfirmed();
 });
 document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click',function(){ examStep=parseInt(b.dataset.go,10)||1; render(); }); });
 $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
 $('cardPost').addEventListener('click',function(){ currentView='post'; render(); });
-$('postExamSelect').addEventListener('change',function(){ postExamId=this.value; render(); });
+$('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; render(); });
+$('btnPostMob').addEventListener('click',function(){ postMode='mob'; postSel=null; render(); });
+$('btnPostUnconfirm2').addEventListener('click',function(){
+  const y=curYear(); const exam=y.exams.find(function(e){ return e.id===postExamId; }); if(!exam) return;
+  if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; currentView='exam'; examStep=5; render(); }
+});
 $('btnPrint').addEventListener('click',function(){ window.print(); });
 $('btnExcel').addEventListener('click',exportExcel);
 $('btnAddExam').addEventListener('click',function(){
