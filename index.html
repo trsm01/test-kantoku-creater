@@ -1371,7 +1371,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV47';
+const LS_KEY='examSupervisorV48';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1380,6 +1380,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s47=JSON.parse(localStorage.getItem('examSupervisorV47')); if(s47&&s47.years&&s47.years[s47.currentYear]) return normalizeState(s47); }catch(e){}
   try{ const s46=JSON.parse(localStorage.getItem('examSupervisorV46')); if(s46&&s46.years&&s46.years[s46.currentYear]) return normalizeState(s46); }catch(e){}
   try{ const s45=JSON.parse(localStorage.getItem('examSupervisorV45')); if(s45&&s45.years&&s45.years[s45.currentYear]) return normalizeState(s45); }catch(e){}
   try{ const s44=JSON.parse(localStorage.getItem('examSupervisorV44')); if(s44&&s44.years&&s44.years[s44.currentYear]) return normalizeState(s44); }catch(e){}
@@ -1803,7 +1804,7 @@ function renderTotals(){
   h+='</table></div><p class="small">確定した考査の分（監督・臨時・出張・考係・待機2）だけが加算されています。</p>';
   $('totalsArea').innerHTML=h;
 }
-function clearSettingsDirty(){ planDirty=false; subjDirty=false; teachDirty=false; setDirty=false; pendelPlan.clear(); pendelSubj.clear(); pendelTeach.clear(); }
+function clearSettingsDirty(){ planDirty=false; planDirtyYear=null; roomsDirty=false; roomsDirtyYear=null; teachersDirty=false; teachersDirtyYear=null; settingsDirty=false; settingsDirtyYear=null; }
 let postExamId=null;
 let postMode=null;
 let postSel=null;
