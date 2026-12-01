@@ -44,8 +44,8 @@ main{padding:12px 14px 30px}
 #printClassArea .slothead{background:#dbe7f3;font-weight:bold}
 #printClassArea td.centry{vertical-align:top;height:11mm}
 #printClassArea th.roomhead{text-align:left;white-space:nowrap}
-#printClassArea .sb{font-size:7.5pt;color:#333;white-space:nowrap}
-#printClassArea .nm{font-size:8.5pt;white-space:nowrap}
+#printClassArea .sb{font-size:7.5pt;color:#333;white-space:normal}
+#printClassArea .nm{font-size:8.5pt;white-space:normal}
 #printClassArea .tm{font-weight:normal;font-size:7.5pt}
 #printArea h2{font-size:16pt;margin:0 0 6px;color:#000}
 #printArea table{table-layout:fixed}
@@ -127,13 +127,12 @@ input[type=file]{font-size:13px}
 .subtabs{display:flex;gap:6px;margin:6px 0 10px}
 @media print{
   @page{ size:A3 portrait; margin:10mm; }
-  @page landscapeA3{ size:A3 landscape; margin:10mm; }
   header,nav,.noprint,.controls,.subtabs{display:none!important}
   body{background:#fff}
   main{padding:0}
   .view{display:none!important}
   #printArea{display:block!important}
-  #printClassArea{display:block!important;page-break-before:always;page:landscapeA3}
+  #printClassArea{display:block!important;page-break-before:always}
 }
 </style>
 </head>
@@ -1271,7 +1270,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV31';
+const LS_KEY='examSupervisorV32';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1280,6 +1279,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s31=JSON.parse(localStorage.getItem('examSupervisorV31')); if(s31&&s31.years&&s31.years[s31.currentYear]) return normalizeState(s31); }catch(e){}
   try{ const s30=JSON.parse(localStorage.getItem('examSupervisorV30')); if(s30&&s30.years&&s30.years[s30.currentYear]) return normalizeState(s30); }catch(e){}
   try{ const s29=JSON.parse(localStorage.getItem('examSupervisorV29')); if(s29&&s29.years&&s29.years[s29.currentYear]) return normalizeState(s29); }catch(e){}
   try{ const s28=JSON.parse(localStorage.getItem('examSupervisorV28')); if(s28&&s28.years&&s28.years[s28.currentYear]) return normalizeState(s28); }catch(e){}
@@ -1462,7 +1462,7 @@ function renderPrintClassGrid(y,exam,st){
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
   const n=Math.max(exam.slots.length,1);
   const roomW=24;
-  const colW=Math.floor(((400-roomW)/n)*10)/10;
+  const colW=Math.floor(((277-roomW)/n)*10)/10;
   let ph='<h2>'+esc(state.currentYear)+'年度 '+esc(exam.name)+' 教室別一覧表</h2><table><colgroup><col style="width:'+roomW+'mm">';
   exam.slots.forEach(function(){ ph+='<col style="width:'+colW+'mm">'; });
   const di=slotDateInfo(exam.slots);
@@ -1484,10 +1484,6 @@ function renderPrintClassGrid(y,exam,st){
   });
   ph+='</table>';
   pa.innerHTML=ph;
-  pa.querySelectorAll('td.centry').forEach(function(td){
-    fitEl(td.querySelector('.sb'), colW-2, 7.5, false);
-    fitEl(td.querySelector('.nm'), colW-2, 8.5, false);
-  });
 }
 function renderPrintTable(y,exam,st){
   const el=$('printArea'); if(!el) return;
@@ -2056,7 +2052,7 @@ $('btnAddTeacher').addEventListener('click',function(){
   wireTeacherRow(tr);
   markTeachersDirty();
 });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.currentYear; const m=$('updSettingsMsg'); if(m) m.textContent='未更新の変更があります'; }
 ['setG1','setG2','setTimeP1','setTimeP2','setTimeP3','setTimeP4'].forEach(function(id){
   $(id).addEventListener('change',function(){ markSettingsDirty(); });
