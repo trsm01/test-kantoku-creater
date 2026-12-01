@@ -55,6 +55,14 @@ main{padding:12px 14px 30px}
 #printArea tr.daterow th{height:8mm}
 #printArea tr.periodrow th{height:6mm}
 #printArea tr.subjrow th,#printArea tr.subjrow td{height:6.5mm;font-size:85%}
+#printArea td.dL,#printArea th.dL{border-left:2.5px solid #000}
+#printArea td.dR,#printArea th.dR{border-right:2.5px solid #000}
+#printArea td.gT,#printArea th.gT{border-top:2.5px solid #000}
+#printArea td.gB,#printArea th.gB{border-bottom:2.5px solid #000}
+#printArea td.gt{background:#efefef}
+#printArea td.dtint,#printArea th.dtint{background:#e7eef5}
+#printClassArea td.dL,#printClassArea th.dL{border-left:2.5px solid #000}
+#printClassArea td.dR,#printClassArea th.dR{border-right:2.5px solid #000}
 #printArea th.glabel{text-align:left}
 #printArea td.subjcell{text-align:left}
 #printArea td.subjcell span{white-space:nowrap}
@@ -67,6 +75,12 @@ td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
+.dL{border-left:3px solid #555!important}
+.dR{border-right:3px solid #555!important}
+.gT{border-top:3px solid #555!important}
+.gB{border-bottom:3px solid #555!important}
+td.gt{background:#f2f5f9}
+td.dtint,th.dtint{background:#e9eff5}
 .stamp-btn.on{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:bold}
 td.empty{cursor:pointer}
 .warn{background:#fdecea;border:1px solid #e5a09a;border-radius:8px;padding:8px 12px;margin:10px 0}
@@ -570,6 +584,7 @@ function examRank(name){
 function sortExamList(exams){ if(exams&&exams.length>1) exams.sort(function(a,b){ return examRank(a.name)-examRank(b.name); }); return exams; }
 const GRADE_ROLES=['1-1','1-2','1-3','1-4','1-5','1学年副担任','1学年主任','2-1','2-2','2-3','2-4','2-5','2学年副担任','2学年主任','3-1','3-2','3-3','3-4','3-5','3学年副担任','3学年主任','教務主任','生徒指導主任','進路指導主事','総務主任','学年外'];
 const DIVISIONS=['教務','進路','生徒指導','総務'];
+const TEACHER_SUBJECTS=['国語','地歴公民','数学','理科','英語','保健体育','芸術','家庭','情報','その他'];
 const LEADER_DIVISION={'教務主任':'教務','生徒指導主任':'生徒指導','進路指導主事':'進路','総務主任':'総務'};
 function roleToGradeRole(role){
   const n=fw2hw(String(role||'')).replace(/\s/g,'').replace(/－/g,'-');
@@ -611,8 +626,40 @@ function normalizeTeacher(t){
   if(!t) return t;
   if(t.gradeRole===undefined) t.gradeRole=roleToGradeRole(t.role);
   if(t.division===undefined) t.division=roleToDivision(t.role);
+  if(t.subject===undefined) t.subject='';
   if(t.gradeRole&&LEADER_DIVISION[t.gradeRole]&&!t.division) t.division=LEADER_DIVISION[t.gradeRole];
   return t;
+}
+function teacherGroupInfo(teachers){
+  const list=teachers||[];
+  const extra=[];
+  list.forEach(function(t){ const s=t.subject||''; if(s&&TEACHER_SUBJECTS.indexOf(s)<0&&extra.indexOf(s)<0) extra.push(s); });
+  const orderKeys=TEACHER_SUBJECTS.concat(extra).concat(['']);
+  const rank={}; orderKeys.forEach(function(s,i){ rank[s]=i; });
+  const order=list.map(function(t,ti){ return ti; }).sort(function(a,b){
+    const ra=rank[list[a].subject||''], rb=rank[list[b].subject||''];
+    if(ra!==rb) return ra-rb;
+    return a-b;
+  });
+  const groupOf={}, firstInGroup={}, lastInGroup={};
+  let g=-1, prevKey=null;
+  order.forEach(function(ti,idx){
+    const key=list[ti].subject||'';
+    if(key!==prevKey){ g++; prevKey=key; firstInGroup[ti]=true; if(idx>0) lastInGroup[order[idx-1]]=true; }
+    groupOf[ti]=g;
+  });
+  if(order.length) lastInGroup[order[order.length-1]]=true;
+  return { order:order, groupOf:groupOf, firstInGroup:firstInGroup, lastInGroup:lastInGroup, groupCount:g+1 };
+}
+function slotDateInfo(slots){
+  const dateIdx=[], firstOfDate=[], lastOfDate=[];
+  let g=-1, prev=null;
+  (slots||[]).forEach(function(sl,si){
+    if(sl.date!==prev){ g++; prev=sl.date; firstOfDate[si]=true; if(si>0) lastOfDate[si-1]=true; }
+    dateIdx[si]=g;
+  });
+  if(slots&&slots.length) lastOfDate[slots.length-1]=true;
+  return { dateIdx:dateIdx, firstOfDate:firstOfDate, lastOfDate:lastOfDate };
 }
 function normalizeSettings(y){
   if(!y) return;
@@ -629,7 +676,7 @@ function fixMasterSeed(y){
 function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ if(y.exams) sortExamList(y.exams); normalizeSettings(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); } }); return s; }
 function buildInitialYear(initialExams){
   const first=initialExams[0];
-  const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), total:t.prev||0}; });
+  const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}; });
   const exams=initialExams.map(function(e){ return {id:e.id, name:e.name, slots:deepCopy(e.slots)}; });
   sortExamList(exams);
   const examStates={};
@@ -660,7 +707,7 @@ function effectivePrev(year,examId){
 function examForAssign(year,exam){
   const prev=effectivePrev(year,exam.id);
   const e=deepCopy(exam);
-  e.teachers=year.teachers.map(function(t,i){ return {name:t.name, role:roleText(t), gradeRole:t.gradeRole||'', prev:prev[i]||0}; });
+  e.teachers=year.teachers.map(function(t,i){ return {name:t.name, role:roleText(t), gradeRole:t.gradeRole||'', subject:t.subject||'', prev:prev[i]||0}; });
   return e;
 }
 function cfgOf(year){ return { settings:(year&&year.settings)||DEFAULT_SETTINGS, subjects:(year&&year.subjects)||[] }; }
@@ -991,21 +1038,23 @@ function parsePlanTemplateV2(rows,yearNum){
   }).filter(function(e){ return e.slots.length>0; });
 }
 function buildTeachersTemplateAOA(y){
-  const aoa=[[TPL_MARK,'teachers','v1'],['氏名','学年','分掌','累計（前回迄）']];
-  (y.teachers||[]).forEach(function(t){ aoa.push([t.name,t.gradeRole||'',t.division||'',t.total||0]); });
-  for(let i=0;i<3;i++) aoa.push(['','','','']);
+  const aoa=[[TPL_MARK,'teachers','v1'],['氏名','学年','分掌','教科','累計（前回迄）']];
+  (y.teachers||[]).forEach(function(t){ aoa.push([t.name,t.gradeRole||'',t.division||'',t.subject||'',t.total||0]); });
+  for(let i=0;i<3;i++) aoa.push(['','','','','']);
   return aoa;
 }
 function parseTeachersTemplate(rows){
   const list=[];
+  const hasSubject=!!(rows&&rows[1]&&tplCell(rows[1][3])==='教科');
   for(let r=2;r<rows.length;r++){
     const row=rows[r]||[];
     const name=tplCell(row[0]); if(!name) continue;
     let gr=tplCell(row[1]); if(GRADE_ROLES.indexOf(gr)<0) gr=roleToGradeRole(gr);
     let dv=tplCell(row[2]); if(DIVISIONS.indexOf(dv)<0) dv='';
     if(!dv&&gr&&LEADER_DIVISION[gr]) dv=LEADER_DIVISION[gr];
-    const prev=parseInt(row[3],10);
-    list.push({ name:name, gradeRole:gr, division:dv, prev:isNaN(prev)?0:prev });
+    const subj=hasSubject?tplCell(row[3]):'';
+    const prev=parseInt(row[hasSubject?4:3],10);
+    list.push({ name:name, gradeRole:gr, division:dv, subject:subj, prev:isNaN(prev)?0:prev });
   }
   return list;
 }
@@ -1139,7 +1188,7 @@ function masterToSubjects(entries){
 const TPL_TRACK_LABELS=['1年','2年','3年（文）','3年（理）','3年（共通）'];
 function tplColLetter(n){ let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
 function tplValidations(type, aoa){
-  if(type==='teachers') return [ {range:'B3:B202', values:GRADE_ROLES.slice()}, {range:'C3:C202', values:DIVISIONS.slice()} ];
+  if(type==='teachers') return [ {range:'B3:B202', values:GRADE_ROLES.slice()}, {range:'C3:C202', values:DIVISIONS.slice()}, {range:'D3:D202', values:TEACHER_SUBJECTS.slice()} ];
   if(type==='subjects') return [ {range:'B3:B302', values:TPL_TRACK_LABELS.slice()} ];
   if(type==='plan') return [ {range:'D3:D502', values:TPL_TRACK_LABELS.slice()} ];
   if(type==='sheet'){
@@ -1165,12 +1214,12 @@ function tplExamples(type){
   ];
   if(type==='teachers') return [
     ['記入例です。このシートは読み込まれません。本番の記入は「教員一覧」シートにしてください。'],
-    ['氏名','学年','分掌','累計（前回迄）'],
-    ['山田　太郎','1-3','教務',12],
-    ['佐藤　花子','2学年主任','進路',8],
-    ['鈴木　一郎','教務主任','',10],
-    ['高橋　美咲','学年外','総務',3],
-    ['※「学年」と「分掌」はプルダウンで選べます。'],
+    ['氏名','学年','分掌','教科','累計（前回迄）'],
+    ['山田　太郎','1-3','教務','国語',12],
+    ['佐藤　花子','2学年主任','進路','数学',8],
+    ['鈴木　一郎','教務主任','','英語',10],
+    ['高橋　美咲','学年外','総務','',3],
+    ['※「学年」「分掌」「教科」はプルダウンで選べます（教科は空欄でもかまいません）。'],
     ['※「学年」で主任・主事（教務主任など）を選んだ場合、「分掌」は空欄でかまいません（自動で入ります）。鈴木　一郎の行がその例です。'],
     ['※各クラスの担任は「1-1」「1-2」の形で選んでください。']
   ];
@@ -1213,7 +1262,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV28';
+const LS_KEY='examSupervisorV29';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1222,6 +1271,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s28=JSON.parse(localStorage.getItem('examSupervisorV28')); if(s28&&s28.years&&s28.years[s28.currentYear]) return normalizeState(s28); }catch(e){}
   try{ const s27=JSON.parse(localStorage.getItem('examSupervisorV27')); if(s27&&s27.years&&s27.years[s27.currentYear]) return normalizeState(s27); }catch(e){}
   try{ const s26=JSON.parse(localStorage.getItem('examSupervisorV26')); if(s26&&s26.years&&s26.years[s26.currentYear]) return normalizeState(s26); }catch(e){}
   try{ const s25=JSON.parse(localStorage.getItem('examSupervisorV25')); if(s25&&s25.years&&s25.years[s25.currentYear]) return normalizeState(s25); }catch(e){}
@@ -1363,17 +1413,19 @@ function renderClassList(y,exam,st){
   const mx=classMatrix(y,exam,st);
   const days=[];
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
+  const di=slotDateInfo(exam.slots);
+  function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   let h='<tr><th rowspan="2" style="text-align:left">教室</th>';
-  days.forEach(function(dy){ h+='<th colspan="'+dy.count+'">'+esc(dy.date)+'</th>'; });
+  days.forEach(function(dy){ h+='<th class="dL dR" colspan="'+dy.count+'">'+esc(dy.date)+'</th>'; });
   h+='</tr><tr>';
-  exam.slots.forEach(function(sl){ h+='<th>'+sl.period+'限</th>'; });
+  exam.slots.forEach(function(sl,si){ h+='<th class="'+dCls(si).trim()+'">'+sl.period+'限</th>'; });
   h+='</tr>';
   mx.rooms.forEach(function(room){
     h+='<tr><th style="text-align:left">'+esc(room)+'</th>';
-    mx.perSlot.forEach(function(map){
+    mx.perSlot.forEach(function(map,si){
       const e=map[room];
-      if(!e){ h+='<td></td>'; return; }
-      h+='<td style="text-align:left"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
+      if(!e){ h+='<td class="'+dCls(si).trim()+'"></td>'; return; }
+      h+='<td class="'+dCls(si).trim()+'" style="text-align:left"><div style="font-size:11px;color:#555">'+esc(e.subj)+'</div><div>'+esc(e.name)+'</div></td>';
     });
     h+='</tr>';
   });
@@ -1390,17 +1442,19 @@ function renderPrintClassGrid(y,exam,st){
   const colW=Math.floor(((400-roomW)/n)*10)/10;
   let ph='<h2>'+esc(state.currentYear)+'年度 '+esc(exam.name)+' 教室別一覧表</h2><table><colgroup><col style="width:'+roomW+'mm">';
   exam.slots.forEach(function(){ ph+='<col style="width:'+colW+'mm">'; });
+  const di=slotDateInfo(exam.slots);
+  function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   ph+='</colgroup><tr class="daterow"><th rowspan="2">教室</th>';
-  days.forEach(function(dy){ ph+='<th colspan="'+dy.count+'">'+esc(dy.date.replace('月','/').replace('日',''))+'</th>'; });
+  days.forEach(function(dy){ ph+='<th class="dL dR" colspan="'+dy.count+'">'+esc(dy.date.replace('月','/').replace('日',''))+'</th>'; });
   ph+='</tr><tr class="periodrow">';
-  exam.slots.forEach(function(sl){ ph+='<th>'+sl.period+'限<br><span class="tm">'+esc(times['p'+sl.period]||'')+'</span></th>'; });
+  exam.slots.forEach(function(sl,si){ ph+='<th class="'+dCls(si).trim()+'">'+sl.period+'限<br><span class="tm">'+esc(times['p'+sl.period]||'')+'</span></th>'; });
   ph+='</tr>';
   mx.rooms.forEach(function(room){
     ph+='<tr><th class="roomhead">'+esc(room)+'</th>';
-    mx.perSlot.forEach(function(map){
+    mx.perSlot.forEach(function(map,si){
       const e=map[room];
-      if(!e){ ph+='<td class="centry"></td>'; return; }
-      ph+='<td class="centry"><div class="sb">'+esc(e.subj)+'</div><div class="nm">'+esc(e.name)+'</div></td>';
+      if(!e){ ph+='<td class="centry'+dCls(si)+'"></td>'; return; }
+      ph+='<td class="centry'+dCls(si)+'"><div class="sb">'+esc(e.subj)+'</div><div class="nm">'+esc(e.name)+'</div></td>';
     });
     ph+='</tr>';
   });
@@ -1420,6 +1474,8 @@ function renderPrintTable(y,exam,st){
     const a=st.assignments[si];
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } });
   });
+  const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
+  function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   const n=Math.max(exam.slots.length,1);
   const totalW=277, nameW=24, roleW=18, sumW=9;
   const slotW=Math.floor(((totalW-nameW-roleW-sumW*6)/n)*10)/10;
@@ -1432,32 +1488,36 @@ function renderPrintTable(y,exam,st){
   const days=[];
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
   h+='<tr class="daterow"><th class="name" rowspan="6">教員</th><th rowspan="6">役職</th>';
-  days.forEach(function(dy){ h+='<th colspan="'+dy.count+'">'+esc(dy.date.replace('月','/').replace('日',''))+'</th>'; });
+  days.forEach(function(dy){ h+='<th class="dL dR" colspan="'+dy.count+'">'+esc(dy.date.replace('月','/').replace('日',''))+'</th>'; });
   h+='<th class="sum" rowspan="6">監督</th><th class="sum" rowspan="6">臨時</th><th class="sum" rowspan="6">出張</th><th class="sum" rowspan="6">考係</th><th class="sum" rowspan="6">前回迄</th><th class="sum" rowspan="6">合計</th></tr>';
   h+='<tr class="periodrow">';
-  exam.slots.forEach(function(sl){ h+='<th>'+sl.period+'限</th>'; });
+  exam.slots.forEach(function(sl,si){ h+='<th class="'+(dCls(si)+(di.dateIdx[si]%2?' dtint':'')).trim()+'">'+sl.period+'限</th>'; });
   h+='</tr>';
   [['g1','1年'],['g2','2年'],['g3b','3年（文）'],['g3r','3年（理）']].forEach(function(pair){
     h+='<tr class="subjrow"><th class="glabel" colspan="2">'+pair[1]+'</th>';
-    exam.slots.forEach(function(sl){
+    exam.slots.forEach(function(sl,si){
       const v=sl.subjects&&sl.subjects[pair[0]];
-      if(!v){ h+='<td class="subjcell"></td>'; return; }
+      const sc='subjcell'+dCls(si)+(di.dateIdx[si]%2?' dtint':'');
+      if(!v){ h+='<td class="'+sc+'"></td>'; return; }
       const parts=String(v).split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
-      if(parts.length>1) h+='<td class="subjcell multi">'+parts.map(function(x){ return '<span>'+esc(x)+'</span>'; }).join('<br>')+'</td>';
-      else h+='<td class="subjcell"><span>'+esc(parts[0]||'')+'</span></td>';
+      if(parts.length>1) h+='<td class="'+sc+' multi">'+parts.map(function(x){ return '<span>'+esc(x)+'</span>'; }).join('<br>')+'</td>';
+      else h+='<td class="'+sc+'"><span>'+esc(parts[0]||'')+'</span></td>';
     });
     h+='</tr>';
   });
-  teachers.forEach(function(t,ti){
-    h+='<tr><td class="name">'+esc(t.name)+'</td><td>'+esc(t.role||'')+'</td>';
+  gi.order.forEach(function(ti){
+    const t=teachers[ti];
+    const gb=(gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'');
+    const gc=('sum'+gb+(gi.groupOf[ti]%2?' gt':''));
+    h+='<tr><td class="name'+gb+(gi.groupOf[ti]%2?' gt':'')+'">'+esc(t.name)+'</td><td class="'+(gb+(gi.groupOf[ti]%2?' gt':'')).trim()+'">'+esc(t.role||'')+'</td>';
     exam.slots.forEach(function(sl,si){
       const mk=markAt(st.prefill,ti,si);
       const lb=(label[ti]&&label[ti][si])||'';
       const pmob=(lb==='待機1'||lb==='会議室')&&isMobilized(st,ti,si);
-      h+='<td>'+esc(mk||(lb+(pmob?'（実動）':'')))+'</td>';
+      h+='<td class="'+(gb+dCls(si)).trim()+'">'+esc(mk||(lb+(pmob?'（実動）':'')))+'</td>';
     });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
-    h+='<td class="sum">'+ts.sup+'</td><td class="sum">'+(ts.rinji||'')+'</td><td class="sum">'+ts.shukko+'</td><td class="sum">'+ts.kokakari+'</td><td class="sum">'+ts.prev+'</td><td class="sum">'+ts.total+'</td></tr>';
+    h+='<td class="'+gc+'">'+ts.sup+'</td><td class="'+gc+'">'+(ts.rinji||'')+'</td><td class="'+gc+'">'+ts.shukko+'</td><td class="'+gc+'">'+ts.kokakari+'</td><td class="'+gc+'">'+ts.prev+'</td><td class="'+gc+'">'+ts.total+'</td></tr>';
   });
   h+='</table>';
   el.innerHTML=h;
@@ -1513,22 +1573,28 @@ function renderTeacherTable(y,exam,st,tableId,mode){
     const a=st.assignments[si];
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } });
   });
+  const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
+  function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   let h='<tr><th class="name">教員</th><th>役職</th>';
-  exam.slots.forEach(function(s){ h+='<th>'+esc(s.date)+'<br>'+s.period+'限</th>'; });
+  exam.slots.forEach(function(s,si){ h+='<th class="'+(dCls(si)+(di.dateIdx[si]%2?' dtint':'')).trim()+'">'+esc(s.date)+'<br>'+s.period+'限</th>'; });
   h+='<th>監督</th><th>臨時</th><th>出張</th><th>考係</th><th>前回迄</th><th>合計</th></tr>';
-  teachers.forEach(function(t,ti){
-    h+='<tr><td class="name">'+esc(t.name)+'</td><td>'+esc(t.role||'')+'</td>';
+  gi.order.forEach(function(ti){
+    const t=teachers[ti];
+    const gb=(gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'');
+    const gc=(gb+(gi.groupOf[ti]%2?' gt':'')).trim();
+    h+='<tr><td class="name '+gc+'">'+esc(t.name)+'</td><td class="'+gc+'">'+esc(t.role||'')+'</td>';
     exam.slots.forEach(function(s,si){
+      const cls=gb+dCls(si);
       const mk=markAt(st.prefill,ti,si);
-      if(mk){ h+='<td class="prefill" data-ti="'+ti+'" data-si="'+si+'">'+esc(mk)+'</td>'; }
+      if(mk){ h+='<td class="prefill'+cls+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(mk)+'</td>'; }
       else if(label[ti]&&label[ti][si]!==undefined){
         const v=label[ti][si];
         const mob=(v==='待機1'||v==='会議室')&&isMobilized(st,ti,si);
-        h+='<td class="'+(STANDBY_KEYS.indexOf(v)>=0?'standby':'assign')+(mob?' mob':'')+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(v)+(mob?'（実動）':'')+'</td>';
-      } else { h+='<td class="empty" data-ti="'+ti+'" data-si="'+si+'"></td>'; }
+        h+='<td class="'+(STANDBY_KEYS.indexOf(v)>=0?'standby':'assign')+(mob?' mob':'')+cls+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(v)+(mob?'（実動）':'')+'</td>';
+      } else { h+='<td class="empty'+cls+(di.dateIdx[si]%2?' dtint':'')+'" data-ti="'+ti+'" data-si="'+si+'"></td>'; }
     });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
-    h+='<td>'+ts.sup+'</td><td>'+(ts.rinji||'')+'</td><td>'+ts.shukko+'</td><td>'+ts.kokakari+'</td><td>'+ts.prev+'</td><td>'+ts.total+'</td></tr>';
+    h+='<td class="'+gc+'">'+ts.sup+'</td><td class="'+gc+'">'+(ts.rinji||'')+'</td><td class="'+gc+'">'+ts.shukko+'</td><td class="'+gc+'">'+ts.kokakari+'</td><td class="'+gc+'">'+ts.prev+'</td><td class="'+gc+'">'+ts.total+'</td></tr>';
   });
   const tbl=$(tableId); tbl.innerHTML=h;
   tbl.querySelectorAll('td[data-ti]').forEach(function(td){
@@ -1704,12 +1770,16 @@ function renderRooms(){
 function renderTeachers(){
   const y=curYear();
   function opts(list,cur){ return '<option value=""></option>'+list.map(function(o){ return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); }
-  let h='<tr><th class="name">氏名</th><th>学年</th><th>分掌</th><th></th></tr>';
-  y.teachers.forEach(function(t,ti){
-    h+='<tr><td><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="'+esc(t.name)+'"></td>'
-      +'<td><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+opts(GRADE_ROLES,t.gradeRole||'')+'</select></td>'
-      +'<td><select class="t-sel" data-ti="'+ti+'" data-f="division">'+opts(DIVISIONS,t.division||'')+'</select></td>'
-      +'<td><button class="danger t-del" data-ti="'+ti+'">削除</button></td></tr>';
+  let h='<tr><th class="name">氏名</th><th>学年</th><th>分掌</th><th>教科</th><th></th></tr>';
+  const gi=teacherGroupInfo(y.teachers);
+  gi.order.forEach(function(ti){
+    const t=y.teachers[ti];
+    const gc=((gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'')+(gi.groupOf[ti]%2?' gt':'')).trim();
+    h+='<tr><td class="'+gc+'"><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="'+esc(t.name)+'"></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+opts(GRADE_ROLES,t.gradeRole||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="division">'+opts(DIVISIONS,t.division||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+opts(TEACHER_SUBJECTS,t.subject||'')+'</select></td>'
+      +'<td class="'+gc+'"><button class="danger t-del" data-ti="'+ti+'">削除</button></td></tr>';
   });
   $('teacherMasterTable').innerHTML=h;
   $('teacherMasterTable').querySelectorAll('.t-in').forEach(function(inp){
@@ -1917,8 +1987,8 @@ $('btnAddExam').addEventListener('click',function(){
   state.currentExamId=id; $('newExamName').value=''; saveState(); render();
 });
 $('btnAddMaster').addEventListener('click',function(){ const y=curYear(); if(!y.subjects) y.subjects=[]; y.subjects.push({name:'',track:'3年共通',rooms:[]}); saveState(); render(); });
-$('btnAddTeacher').addEventListener('click',function(){ curYear().teachers.push({name:'新しい教員',gradeRole:'',division:'',total:0}); saveState(); render(); });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnAddTeacher').addEventListener('click',function(){ curYear().teachers.push({name:'新しい教員',gradeRole:'',division:'',subject:'',total:0}); saveState(); render(); });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 ['setG1','setG2'].forEach(function(id){
   $(id).addEventListener('change',function(){
     const y=curYear();
@@ -1935,9 +2005,11 @@ function teacherTableAOA(y,exam,st){
   const counts=computeCounts(eObj, st.assignments);
   const label={};
   Object.keys(st.assignments).forEach(function(si){ const a=st.assignments[si]; Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } }); });
-  const aoa=[['教員','役職'].concat(exam.slots.map(function(s){ return s.date+' '+s.period+'限'; })).concat(['監督','臨時','出張','考係','前回迄','合計'])];
-  teachers.forEach(function(t,ti){
-    const row=[t.name,t.role||''];
+  const gi=teacherGroupInfo(teachers);
+  const aoa=[['教員','役職','教科'].concat(exam.slots.map(function(s){ return s.date+' '+s.period+'限'; })).concat(['監督','臨時','出張','考係','前回迄','合計'])];
+  gi.order.forEach(function(ti){
+    const t=teachers[ti];
+    const row=[t.name,t.role||'',t.subject||''];
     exam.slots.forEach(function(s,si){ const lb2=(label[ti]&&label[ti][si])||''; const mb2=(lb2==='待機1'||lb2==='会議室')&&isMobilized(st,ti,si); row.push(markAt(st.prefill,ti,si)||(lb2+(mb2?'（実動）':''))||''); });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
     row.push(ts.sup,ts.rinji||'',ts.shukko,ts.kokakari,ts.prev,ts.total); aoa.push(row);
@@ -2015,7 +2087,7 @@ $('btnTplPlan').addEventListener('click',function(){
 });
 $('btnTplTeachers').addEventListener('click',function(){
   downloadTemplate('教員一覧ひな型_'+state.currentYear+'年度.xlsx','教員一覧',buildTeachersTemplateAOA(curYear()),
-    ['教員一覧のひな型です。今の登録内容が入っています。','「学年」と「分掌」の欄はプルダウンで選べます（手入力の表記揺れを防ぐためです）。','学年は「1-3」（担任）「1学年副担任」「1学年主任」「教務主任」「学年外」などから選びます。','分掌は「教務」「進路」「生徒指導」「総務」のいずれかです（学年で主任・主事を選んだ場合は、空欄でも自動で入ります）。','累計（前回迄）は、これまでの監督回数の合計です。新規の先生は0でかまいません。','記入例は「記入例」シートにあります。','記入したら、教員一覧の画面でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'teachers');
+    ['教員一覧のひな型です。今の登録内容が入っています。','「学年」と「分掌」の欄はプルダウンで選べます（手入力の表記揺れを防ぐためです）。','学年は「1-3」（担任）「1学年副担任」「1学年主任」「教務主任」「学年外」などから選びます。','「教科」もプルダウンで選べます（担当教科ごとに並べて表示するために使います。空欄でもかまいません）。','分掌は「教務」「進路」「生徒指導」「総務」のいずれかです（学年で主任・主事を選んだ場合は、空欄でも自動で入ります）。','累計（前回迄）は、これまでの監督回数の合計です。新規の先生は0でかまいません。','記入例は「記入例」シートにあります。','記入したら、教員一覧の画面でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'teachers');
 });
 $('btnTplRooms').addEventListener('click',function(){
   downloadTemplate('科目ひな型_'+state.currentYear+'年度.xlsx','科目',buildSubjectsTemplateAOA(curYear()),
@@ -2096,7 +2168,7 @@ $('fileInput').addEventListener('change',function(){
     const idxMap={};
     parsed.teachers.forEach(function(t,ti){
       let yi=y.teachers.findIndex(function(x){ return x.name===t.name; });
-      if(yi<0){ y.teachers.push({name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), total:t.prev||0}); yi=y.teachers.length-1; }
+      if(yi<0){ y.teachers.push({name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}); yi=y.teachers.length-1; }
       idxMap[ti]=yi;
     });
     const prefill={};
@@ -2187,7 +2259,7 @@ function applyTeacherListImport(list){
       msg.textContent='取り込みをやめました（'+list.length+'名を読み取り）'; return;
     }
     const y=curYear();
-    y.teachers=list.map(function(t){ return {name:t.name, gradeRole:t.gradeRole!==undefined?t.gradeRole:roleToGradeRole(t.role), division:t.division!==undefined?t.division:roleToDivision(t.role), total:t.prev||0}; });
+    y.teachers=list.map(function(t){ return {name:t.name, gradeRole:t.gradeRole!==undefined?t.gradeRole:roleToGradeRole(t.role), division:t.division!==undefined?t.division:roleToDivision(t.role), subject:t.subject||'', total:t.prev||0}; });
     Object.keys(y.examStates).forEach(function(id){ y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null}; });
     saveState(); render();
     $('teacherListMsg').textContent='取り込みました：教員'+list.length+'名';
