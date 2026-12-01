@@ -1477,7 +1477,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV65';
+const LS_KEY='examSupervisorV66';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1486,6 +1486,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s65=JSON.parse(localStorage.getItem('examSupervisorV65')); if(s65&&s65.years&&s65.years[s65.currentYear]) return normalizeState(s65); }catch(e){}
   try{ const s64=JSON.parse(localStorage.getItem('examSupervisorV64')); if(s64&&s64.years&&s64.years[s64.currentYear]) return normalizeState(s64); }catch(e){}
   try{ const s63=JSON.parse(localStorage.getItem('examSupervisorV63')); if(s63&&s63.years&&s63.years[s63.currentYear]) return normalizeState(s63); }catch(e){}
   try{ const s62=JSON.parse(localStorage.getItem('examSupervisorV62')); if(s62&&s62.years&&s62.years[s62.currentYear]) return normalizeState(s62); }catch(e){}
@@ -1934,7 +1935,7 @@ window.addEventListener('focus',function(){ if(startPickPending){ startPickPendi
 function openStartChoiceModal(){
   openModal('作業の始め方を選んでください',[
     {label:'バックアップを読み込む', cls:'go', fn:function(){ startPickPending=true; $('backupFile').click(); }},
-    {label:'読み込ませずに作業する', cls:'', fn:function(){ openYearModal(); }}
+    {label:'読み込ませずに作業する', cls:'', fn:function(){}}
   ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
 }
 function openForcedBackupModal(title,desc,allowLoad){
@@ -1963,7 +1964,9 @@ function applyBackup(payload){
   const desc='保存日時：'+(when?when.toLocaleString('ja-JP'):'不明')+'／対象年度：'+years.join('・')+'／'+cy+'年度の教員：'+(y.teachers||[]).length+'名／確定済みの考査：'+(confNames.length?confNames.join('、'):'なし')+'。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。';
   openModal('バックアップを読み込みますか？',[
     {label:'読み込む', cls:'go', fn:function(){
+      const keepYear=state.currentYear;
       state=normalizeState(payload.state);
+      if(keepYear&&state.years[keepYear]&&state.currentYear!==keepYear){ state.currentYear=keepYear; const ky=state.years[keepYear]; state.currentExamId=ky.exams.length?ky.exams[0].id:null; }
       currentView='home'; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; clearSettingsDirty();
       saveState(); markBackedUp(); render();
       openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){ if(!yearChosen) openYearModal(); }}]);
@@ -3081,7 +3084,7 @@ function openYearModal(){
 function openSelectedYear(){
   const yr=$('yearSelect').value; if(!yr||!state.years[yr]) return;
   yearChosen=true;
-  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render();
+  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); openStartChoiceModal();
 }
 function closeYearModal(){ $('yearModal').classList.remove('open'); }
 $('btnLogin').addEventListener('click',function(){
@@ -3108,12 +3111,12 @@ function addYear(v){
 $('btnAddYear').addEventListener('click',function(){ if(addYear($('newYear').value)){ $('newYear').value=''; openYearModal(); render(); } });
 $('btnAddYear2').addEventListener('click',function(){ if(addYear($('newYear2').value)){ $('newYear2').value=''; render(); } });
 render();
-// ログインは廃止：開いてすぐ「バックアップを読み込む／読み込ませずに作業する」の選択を出す
+// ログインは廃止：開いてすぐ年度選択を開く（年度を決めてからバックアップの選択へ分岐）
 loggedIn=true; currentView='home';
 $('loginScreen').style.display='none';
 $('appRoot').style.display='';
 $('btnLogout').style.display='none';
-render(); openStartChoiceModal();
+render(); openYearModal();
 
 </script>
 </body>
