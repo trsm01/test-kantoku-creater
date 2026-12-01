@@ -168,6 +168,7 @@ input[type=file]{font-size:13px}
       <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">実動処理・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
     </div>
+    <p style="text-align:center"><button id="btnBackupLoad">バックアップを読み込む</button> <button id="btnBackupSave">バックアップを保存する</button><input type="file" id="backupFile" accept=".json" style="display:none"></p>
   </section>
   <section id="view-basic" class="view" style="display:none">
     <div class="homecards">
@@ -1371,7 +1372,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV48';
+const LS_KEY='examSupervisorV49';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1380,6 +1381,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s48=JSON.parse(localStorage.getItem('examSupervisorV48')); if(s48&&s48.years&&s48.years[s48.currentYear]) return normalizeState(s48); }catch(e){}
   try{ const s47=JSON.parse(localStorage.getItem('examSupervisorV47')); if(s47&&s47.years&&s47.years[s47.currentYear]) return normalizeState(s47); }catch(e){}
   try{ const s46=JSON.parse(localStorage.getItem('examSupervisorV46')); if(s46&&s46.years&&s46.years[s46.currentYear]) return normalizeState(s46); }catch(e){}
   try{ const s45=JSON.parse(localStorage.getItem('examSupervisorV45')); if(s45&&s45.years&&s45.years[s45.currentYear]) return normalizeState(s45); }catch(e){}
@@ -1793,6 +1795,33 @@ function renderTeacherTable(y,exam,st,tableId,mode){
       openMarkMenu(ti,si);
     });
   });
+}
+function exportBackup(){
+  const payload={app:'exam-supervisor-backup', version:1, savedAt:new Date().toISOString(), state:state};
+  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  const d=new Date(); const p2=function(n){ return String(n).padStart(2,'0'); };
+  a.download='監督表バックアップ_'+state.currentYear+'年度_'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
+}
+function applyBackup(payload){
+  if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); return; }
+  const years=Object.keys(payload.state.years);
+  const cy=payload.state.currentYear||years[0];
+  const y=payload.state.years[cy]||{teachers:[],exams:[]};
+  const confNames=(y.exams||[]).filter(function(e){ const st=(y.examStates||{})[e.id]; return st&&st.confirmed; }).map(function(e){ return e.name; });
+  const when=payload.savedAt?new Date(payload.savedAt):null;
+  const desc='保存日時：'+(when?when.toLocaleString('ja-JP'):'不明')+'／対象年度：'+years.join('・')+'／'+cy+'年度の教員：'+(y.teachers||[]).length+'名／確定済みの考査：'+(confNames.length?confNames.join('、'):'なし')+'。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。';
+  openModal('バックアップを読み込みますか？',[
+    {label:'読み込む', cls:'go', fn:function(){
+      state=normalizeState(payload.state);
+      currentView='home'; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; clearSettingsDirty();
+      saveState(); render();
+      openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){}}]);
+    }},
+    {label:'やめる', cls:'', fn:function(){}}
+  ],desc);
 }
 function renderTotals(){
   const y=curYear(), info=teacherGroupInfo(y.teachers);
@@ -2258,7 +2287,7 @@ $('btnConfirm').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
   if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); render(); } }
-  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); } }
+  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); openModal('確定しました',[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }},{label:'閉じる',cls:'',fn:function(){}}],'データはこの端末のブラウザ内にだけ保存されています。別の端末でも使う場合は、バックアップをダウンロードして校務用PCに保存してください。'); } }
 });
 $('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){ clearSettingsDirty(); currentView=b.dataset.basic; render(); }); });
@@ -2319,6 +2348,15 @@ document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('
 $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
 $('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; currentView='post'; render(); });
 $('cardTotals').addEventListener('click',function(){ currentView='totals'; render(); });
+$('btnBackupSave').addEventListener('click',exportBackup);
+$('btnBackupLoad').addEventListener('click',function(){ $('backupFile').click(); });
+$('backupFile').addEventListener('change',function(){
+  const f=this.files&&this.files[0]; this.value='';
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); } };
+  r.readAsText(f);
+});
 $('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; render(); });
 $('btnPostMob').addEventListener('click',function(){ postMode='mob'; postSel=null; render(); });
 $('btnPostUnconfirm2').addEventListener('click',function(){
