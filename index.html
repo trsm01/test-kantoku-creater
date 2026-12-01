@@ -205,7 +205,7 @@ input[type=file]{font-size:13px}
 <main>
   <section id="view-home" class="view">
     <div class="homecards">
-      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">年間計画・科目登録・教員一覧・年度管理</span></button>
+      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員一覧・年度管理</span></button>
       <button class="homecard" id="cardExam"><span class="stepnum">2</span><span class="hc-title">監督表作成</span><span class="hc-sub">事前記入・自動割当・確定</span></button>
       <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">実動処理・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
@@ -215,10 +215,10 @@ input[type=file]{font-size:13px}
   </section>
   <section id="view-basic" class="view" style="display:none">
     <div class="homecards">
-      <button class="homecard" data-basic="plan"><span class="stepnum">1</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
+      <button class="homecard" data-basic="settings"><span class="stepnum">1</span><span class="hc-title">教室・時間</span><span class="hc-sub">1・2年のHR教室と試験時間</span></button>
       <button class="homecard" data-basic="rooms"><span class="stepnum">2</span><span class="hc-title">科目登録</span><span class="hc-sub">科目と実施教室の登録</span></button>
-      <button class="homecard" data-basic="teachers"><span class="stepnum">3</span><span class="hc-title">教員一覧</span><span class="hc-sub">氏名・学年・分掌の登録</span></button>
-      <button class="homecard" data-basic="settings"><span class="stepnum">4</span><span class="hc-title">教室・時間</span><span class="hc-sub">1・2年のHR教室と試験時間</span></button>
+      <button class="homecard" data-basic="plan"><span class="stepnum">3</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
+      <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員一覧</span><span class="hc-sub">氏名・学年・分掌の登録</span></button>
       <button class="homecard" data-basic="year"><span class="stepnum">5</span><span class="hc-title">年度管理</span><span class="hc-sub">年度の追加・切替</span></button>
     </div>
   </section>
@@ -1444,7 +1444,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV60';
+const LS_KEY='examSupervisorV61';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1453,6 +1453,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s60=JSON.parse(localStorage.getItem('examSupervisorV60')); if(s60&&s60.years&&s60.years[s60.currentYear]) return normalizeState(s60); }catch(e){}
   try{ const s59=JSON.parse(localStorage.getItem('examSupervisorV59')); if(s59&&s59.years&&s59.years[s59.currentYear]) return normalizeState(s59); }catch(e){}
   try{ const s58=JSON.parse(localStorage.getItem('examSupervisorV58')); if(s58&&s58.years&&s58.years[s58.currentYear]) return normalizeState(s58); }catch(e){}
   try{ const s57=JSON.parse(localStorage.getItem('examSupervisorV57')); if(s57&&s57.years&&s57.years[s57.currentYear]) return normalizeState(s57); }catch(e){}
