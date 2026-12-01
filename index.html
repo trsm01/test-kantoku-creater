@@ -123,6 +123,22 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .wizfoot{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid #e3e8ee;margin-top:8px}
 .wizmodal .opt{display:block;width:100%;text-align:left;margin:6px 0;font-size:16px;padding:12px 14px}
 @media print{ .wizmodal{display:none!important} }
+@media (max-width:640px){
+  .wizbox{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:10px}
+  .wizbox h3{font-size:19px}
+  .wizbody{font-size:15px}
+  .wizmodal .opt{font-size:17px;padding:14px}
+  .wizhead{flex-wrap:wrap}
+  .wizhead .step{font-size:11px;padding:3px 8px 3px 3px;gap:4px}
+  .wizhead .step .stepnum{width:19px;height:19px;font-size:11px}
+  .wizhead .steparrow{display:none}
+  #wizClose{font-size:14px;padding:8px 10px}
+  .wizfoot button{font-size:16px;padding:12px 16px}
+  .modal .box{min-width:0;width:94vw}
+  .modal.big .box{min-width:0;width:96vw;padding:20px 16px}
+  .modal.big .opt{font-size:16px;padding:13px 12px}
+  .modal.big .box h3{font-size:19px}
+}
 .modal-desc{font-size:15px;line-height:1.7;margin:0 0 12px}
 .modal .opt.go{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:bold}
 .modal .opt.back2{background:#ef6c00;border-color:#ef6c00;color:#fff}
@@ -1409,7 +1425,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV57';
+const LS_KEY='examSupervisorV58';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1418,6 +1434,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s57=JSON.parse(localStorage.getItem('examSupervisorV57')); if(s57&&s57.years&&s57.years[s57.currentYear]) return normalizeState(s57); }catch(e){}
   try{ const s56=JSON.parse(localStorage.getItem('examSupervisorV56')); if(s56&&s56.years&&s56.years[s56.currentYear]) return normalizeState(s56); }catch(e){}
   try{ const s55=JSON.parse(localStorage.getItem('examSupervisorV55')); if(s55&&s55.years&&s55.years[s55.currentYear]) return normalizeState(s55); }catch(e){}
   try{ const s54=JSON.parse(localStorage.getItem('examSupervisorV54')); if(s54&&s54.years&&s54.years[s54.currentYear]) return normalizeState(s54); }catch(e){}
