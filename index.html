@@ -24,10 +24,10 @@ button.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
 .stepnum{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#1f4e79;color:#fff;font-weight:bold;font-size:15px;flex:none}
 .homecard .stepnum{position:absolute;top:12px;left:12px}
 .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
-.step{display:inline-flex;gap:6px;align-items:center;padding:4px 10px 4px 4px;border:1px solid #bbb;border-radius:999px;background:#f4f6f8;color:#666;font-size:13px}
+.step{display:inline-flex;gap:6px;align-items:center;padding:4px 10px 4px 4px;border:1px solid #d5dbe1;border-radius:999px;background:#eef1f4;color:#8a8a8a;font-size:13px}
 .step .stepnum{width:22px;height:22px;font-size:13px;background:#999}
-.step.cur{border-color:#1f4e79;background:#eaf2fa;color:#1f4e79;font-weight:bold}
-.step.cur .stepnum{background:#1f4e79}
+.step.cur{border-color:#1f4e79;background:#1f4e79;color:#fff;font-weight:bold;box-shadow:0 2px 6px rgba(31,78,121,.4)}
+.step.cur .stepnum{background:#fff;color:#1f4e79}
 .step.done{color:#256029;border-color:#9c9;background:#e8f3e8}
 .step.done .stepnum{background:#2e7d32}
 .steparrow{color:#999}
@@ -190,10 +190,11 @@ input[type=file]{font-size:13px}
         <p><select id="examSelect" style="font-size:16px;padding:6px"></select> <span id="examStatus" class="badge open">未確定</span></p>
         <p class="small" id="examOutline"></p>
         <p id="wipResetWrap" class="noprint"></p>
-        <p class="stepnav noprint"><button class="primary" data-go="2">次へ：○・休などの入力 →</button></p>
+        <p class="stepnav noprint"><button class="primary" id="btnStep1Next">次へ：○・休などの入力 →</button></p>
       </div>
       <div class="estep" id="estep2" style="display:none">
         <h3>② ○・休などを入力</h3>
+        <p class="stepnav noprint"><button data-go="1">← 戻る</button> <button class="primary" id="btnStep2NextTop">次へ：自動割当 →</button></p>
         <div class="controls noprint">
           <button id="btnTplSheet">この考査のひな型をダウンロード</button>
           <span class="small">教員別表Excel読込：</span>
@@ -216,6 +217,7 @@ input[type=file]{font-size:13px}
       </div>
       <div class="estep" id="estep4" style="display:none">
         <h3>④ 一覧で確認</h3>
+        <p class="stepnav noprint"><button data-go="2">← 戻る</button> <button class="primary" data-go="5">次へ：確定 →</button></p>
         <div id="assignSummary"></div>
         <div id="warnArea"></div>
         <div class="scroll"><table id="teacherTable2"></table></div>
@@ -1373,7 +1375,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV54';
+const LS_KEY='examSupervisorV55';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1382,6 +1384,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s54=JSON.parse(localStorage.getItem('examSupervisorV54')); if(s54&&s54.years&&s54.years[s54.currentYear]) return normalizeState(s54); }catch(e){}
   try{ const s53=JSON.parse(localStorage.getItem('examSupervisorV53')); if(s53&&s53.years&&s53.years[s53.currentYear]) return normalizeState(s53); }catch(e){}
   try{ const s52=JSON.parse(localStorage.getItem('examSupervisorV52')); if(s52&&s52.years&&s52.years[s52.currentYear]) return normalizeState(s52); }catch(e){}
   try{ const s51=JSON.parse(localStorage.getItem('examSupervisorV51')); if(s51&&s51.years&&s51.years[s51.currentYear]) return normalizeState(s51); }catch(e){}
@@ -1482,7 +1485,7 @@ function renderExamSteps(exam,st){
   if(!exam){ el.innerHTML=''; return; }
   const steps=['考査を選ぶ','○・休などを入力','自動割当','一覧で確認','確定'];
   const doneAll=!!(st&&st.confirmed);
-  el.innerHTML=steps.map(function(t,i){ const n=i+1; const cls=doneAll?'done':(n<examStep?'done':(n===examStep?'cur':'')); return '<button type="button" class="step '+cls+'" data-go="'+n+'"><span class="stepnum">'+n+'</span>'+t+'</button>'; }).join('<span class="steparrow">→</span>');
+  el.innerHTML=steps.map(function(t,i){ const n=i+1; const cls=doneAll?'done':(n<examStep?'done':(n===examStep?'cur':'')); return '<button type="button" class="step '+cls+'" data-go="'+n+'"><span class="stepnum">'+n+'</span>'+(cls==='done'?'✓ ':'')+t+'</button>'; }).join('<span class="steparrow">→</span>');
 }
 function examOutline(exam){
   if(!exam.slots.length) return 'コマがまだ登録されていません。「基本設定」の年間計画で時間割を登録してください。';
@@ -2310,6 +2313,18 @@ function doAuto(){
 }
 $('btnShuffle').addEventListener('click',doAuto);
 $('btnStep2Next').addEventListener('click',openAssignModal);
+$('btnStep2NextTop').addEventListener('click',openAssignModal);
+function openStep2Guide(){
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  if(examStateOf(y,exam.id).confirmed) return;
+  openModal('② ○・休などを入力',[
+    {label:'このまま自動割当へ進む', cls:'go', fn:function(){ openAssignModal(); }},
+    {label:'教員別表Excelを読み込む', cls:'', fn:function(){ $('fileInput').click(); }},
+    {label:'ひな型をダウンロード', cls:'', fn:function(){ $('btnTplSheet').click(); }},
+    {label:'閉じて表に入力する', cls:'', fn:function(){}}
+  ],'○・休・出・授・×を入力する画面です。表をタップして直接入力するか、Excelから読み込めます。入力が不要な考査なら、そのまま自動割当へ進めます。');
+}
+$('btnStep1Next').addEventListener('click',function(){ examStep=2; render(); openStep2Guide(); });
 $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; const y=curYear(), exam=curExam(); if(!exam) return; const stc=examStateOf(y,exam.id); stc.assignments={}; stc.mobilized={}; saveState(); render(); });
 $('btnConfirm').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
