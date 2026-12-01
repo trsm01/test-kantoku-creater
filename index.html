@@ -42,7 +42,7 @@ main{padding:12px 14px 30px}
 #printClassArea th,#printClassArea td{border:1px solid #333;color:#000;padding:2px 4px;text-align:center;white-space:normal;word-break:break-all}
 #printClassArea th{background:#e8e8e8}
 #printClassArea .slothead{background:#dbe7f3;font-weight:bold}
-#printClassArea td.centry{vertical-align:top;height:15mm}
+#printClassArea td.centry{vertical-align:middle;height:15mm}
 #printClassArea td.centry.solo{vertical-align:middle}
 #printClassArea th.roomhead{white-space:nowrap}
 #printClassArea .sb{font-size:9pt;color:#333;white-space:nowrap}
@@ -84,6 +84,7 @@ td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
 #postArea td.standby{cursor:pointer}
+#classListTable td{vertical-align:middle}
 .upd{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:bold;padding:8px 24px;font-size:15px}
 tr.pendel td{opacity:.45}
 tr.pendel input[type=text]{text-decoration:line-through}
@@ -1364,7 +1365,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV41';
+const LS_KEY='examSupervisorV42';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1373,6 +1374,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s41=JSON.parse(localStorage.getItem('examSupervisorV41')); if(s41&&s41.years&&s41.years[s41.currentYear]) return normalizeState(s41); }catch(e){}
   try{ const s40=JSON.parse(localStorage.getItem('examSupervisorV40')); if(s40&&s40.years&&s40.years[s40.currentYear]) return normalizeState(s40); }catch(e){}
   try{ const s39=JSON.parse(localStorage.getItem('examSupervisorV39')); if(s39&&s39.years&&s39.years[s39.currentYear]) return normalizeState(s39); }catch(e){}
   try{ const s38=JSON.parse(localStorage.getItem('examSupervisorV38')); if(s38&&s38.years&&s38.years[s38.currentYear]) return normalizeState(s38); }catch(e){}
