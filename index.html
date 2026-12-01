@@ -1373,7 +1373,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV52';
+const LS_KEY='examSupervisorV53';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1382,6 +1382,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s52=JSON.parse(localStorage.getItem('examSupervisorV52')); if(s52&&s52.years&&s52.years[s52.currentYear]) return normalizeState(s52); }catch(e){}
   try{ const s51=JSON.parse(localStorage.getItem('examSupervisorV51')); if(s51&&s51.years&&s51.years[s51.currentYear]) return normalizeState(s51); }catch(e){}
   try{ const s50=JSON.parse(localStorage.getItem('examSupervisorV50')); if(s50&&s50.years&&s50.years[s50.currentYear]) return normalizeState(s50); }catch(e){}
   try{ const s49=JSON.parse(localStorage.getItem('examSupervisorV49')); if(s49&&s49.years&&s49.years[s49.currentYear]) return normalizeState(s49); }catch(e){}
@@ -2367,12 +2368,12 @@ $('cardExam').addEventListener('click',function(){
   const wip=y.exams.filter(function(e){ return examInProgress(y,e); });
   if(wip.length){ openWipPopup(); return; }
   const exam=curExam();
-  if(exam){ const st=examStateOf(y,exam.id); examStep=st.confirmed?5:1; } else examStep=1;
+  examStep=1;
   currentView='exam'; render(); warnIfConfirmed();
 });
 document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click',function(){ examStep=parseInt(b.dataset.go,10)||1; render(); }); });
 $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
-$('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; currentView='post'; render(); });
+$('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; postExamId=null; currentView='post'; render(); });
 $('cardTotals').addEventListener('click',function(){ currentView='totals'; render(); });
 $('btnBackupSave').addEventListener('click',exportBackup);
 $('btnBackupSave2').addEventListener('click',exportBackup);
@@ -2388,7 +2389,7 @@ $('postExamSelect').addEventListener('change',function(){ postExamId=this.value;
 $('btnPostMob').addEventListener('click',function(){ postMode='mob'; postSel=null; render(); });
 $('btnPostUnconfirm2').addEventListener('click',function(){
   const y=curYear(); const exam=y.exams.find(function(e){ return e.id===postExamId; }); if(!exam) return;
-  if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; currentView='exam'; examStep=5; render(); }
+  if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; currentView='exam'; examStep=1; render(); }
 });
 $('btnPrint').addEventListener('click',function(){ window.print(); });
 $('btnExcel').addEventListener('click',exportExcel);
