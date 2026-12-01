@@ -38,18 +38,21 @@ main{padding:12px 14px 30px}
 #printArea{display:none}
 #printClassArea{display:none}
 #printClassArea h2{font-size:16pt;margin:0 0 6px;color:#000}
-#printClassArea table{table-layout:fixed}
+#printClassArea table{table-layout:fixed;font-size:10.5pt}
 #printClassArea th,#printClassArea td{border:1px solid #333;color:#000;padding:2px 4px;text-align:left;white-space:normal;word-break:break-all}
 #printClassArea th{background:#e8e8e8}
 #printClassArea .slothead{background:#dbe7f3;font-weight:bold}
-#printClassArea td.centry{vertical-align:top;height:11mm}
+#printClassArea td.centry{vertical-align:top;height:15mm}
 #printClassArea th.roomhead{text-align:left;white-space:nowrap}
-#printClassArea .sb{font-size:7.5pt;color:#333;white-space:nowrap}
-#printClassArea .nm{font-size:8.5pt;white-space:nowrap}
-#printClassArea .tm{font-weight:normal;font-size:7.5pt}
+#printClassArea .sb{font-size:9pt;color:#333;white-space:nowrap}
+#printClassArea .nm{font-size:10.5pt;white-space:nowrap}
+#printClassArea .tm{font-weight:normal;font-size:8.5pt}
 #printArea h2{font-size:16pt;margin:0 0 6px;color:#000}
 #printArea table{table-layout:fixed}
 #printArea th,#printArea td{border:1px solid #333;color:#000;white-space:normal;word-break:break-all}
+#printArea td.name{white-space:nowrap}
+#printArea .suproom{white-space:nowrap}
+#printArea .supsubj{font-size:75%;color:#333;white-space:nowrap}
 #printArea th{background:#e8e8e8}
 #printArea td.sum,#printArea th.sum{background:#f3f6fa;font-weight:bold}
 #printArea tr.daterow th{height:8mm}
@@ -633,7 +636,7 @@ function sortExamList(exams){ if(exams&&exams.length>1) exams.sort(function(a,b)
 const GRADE_ROLES=['1-1','1-2','1-3','1-4','1-5','1学年副担任','1学年主任','2-1','2-2','2-3','2-4','2-5','2学年副担任','2学年主任','3-1','3-2','3-3','3-4','3-5','3学年副担任','3学年主任','教務主任','生徒指導主任','進路指導主事','総務主任','学年外'];
 const DIVISIONS=['教務','進路','生徒指導','総務'];
 const TEACHER_SUBJECTS=['国語','地歴公民','数学','理科','英語','保健体育','芸術','家庭','情報','その他'];
-const SUBJECT_ABBR={'現代の国語':'現国','言語文化':'言文','論理国語':'論国','文学国語':'文国','古典探究':'古探','地理総合':'地総','地理探究':'地探','歴史総合':'歴総','日本史探究':'日探','世界史探究':'世探','政治経済':'政経','物理基礎':'物基','化学基礎':'化基','生物基礎':'生基','地学基礎':'地基','家庭基礎':'家基','家庭総合':'家総','保育基礎':'保基','実用英語':'実英','総合古典':'総古','フードデザイン':'フード','保健体育':'保体','総合的な探究の時間':'総探','英語コミュニケーション':'英コミュ'};
+const SUBJECT_ABBR={'現代の国語':'現国','言語文化':'言文','論理国語':'論国','文学国語':'文国','古典探究':'古探','地理総合':'地総','地理探究':'地探','歴史総合':'歴総','日本史探究':'日探','世界史探究':'世探','政治経済':'政経','物理基礎':'物基','化学基礎':'化基','生物基礎':'生基','地学基礎':'地基','家庭基礎':'家基','家庭総合':'家総','保育基礎':'保基','実用英語':'実英','総合古典':'総古','フードデザイン':'フード','保健体育':'保体','総合的な探究の時間':'総探','英語コミュニケーション':'英コミュ','数学ⅠA':'数ⅠA','数学Ⅱ':'数Ⅱ','数学ⅢC':'数ⅢC','数学B':'数B','英語CⅠ':'英CⅠ','英語CⅡ':'英CⅡ','英語CⅢ':'英CⅢ'};
 function abbrSubject(name){
   if(!name) return name;
   let n=String(name).trim();
@@ -641,9 +644,11 @@ function abbrSubject(name){
   const tm=n.match(/^(.*?)((?:（[^）]*）|\([^)]*\)))$/);
   if(tm&&tm[1]){ n=tm[1]; tail=tm[2]; }
   if(SUBJECT_ABBR[n]) return SUBJECT_ABBR[n]+tail;
+  if(SUBJECT_ABBR[fw2hw(n)]) return SUBJECT_ABBR[fw2hw(n)]+tail;
   let base=n, suffix='';
   const m=n.match(/^(.*?)([A-Za-zＡ-Ｚａ-ｚ0-9０-９ⅠⅡⅢⅣⅤ]+)$/);
   if(m&&m[1].length>=2){ base=m[1]; suffix=m[2]; }
+  if(suffix&&SUBJECT_ABBR[base+fw2hw(suffix)]) return SUBJECT_ABBR[base+fw2hw(suffix)]+tail;
   if(SUBJECT_ABBR[base]) return SUBJECT_ABBR[base]+suffix+tail;
   let ab=null;
   if(base.indexOf('の')>=0){
@@ -1340,7 +1345,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV37';
+const LS_KEY='examSupervisorV38';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1349,6 +1354,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s37=JSON.parse(localStorage.getItem('examSupervisorV37')); if(s37&&s37.years&&s37.years[s37.currentYear]) return normalizeState(s37); }catch(e){}
   try{ const s36=JSON.parse(localStorage.getItem('examSupervisorV36')); if(s36&&s36.years&&s36.years[s36.currentYear]) return normalizeState(s36); }catch(e){}
   try{ const s35=JSON.parse(localStorage.getItem('examSupervisorV35')); if(s35&&s35.years&&s35.years[s35.currentYear]) return normalizeState(s35); }catch(e){}
   try{ const s34=JSON.parse(localStorage.getItem('examSupervisorV34')); if(s34&&s34.years&&s34.years[s34.currentYear]) return normalizeState(s34); }catch(e){}
@@ -1496,7 +1502,12 @@ function classMatrix(y,exam,st){
   STANDBY_KEYS.forEach(function(r){ if(roomSet[r]) order.push(r); });
   return { rooms:order, perSlot:perSlot };
 }
-function roomGroupKey(room){ if(/^1-/.test(room)) return '1'; if(/^2-/.test(room)) return '2'; if(/^3-/.test(room)) return '3'; return 'S'; }
+function roomSubjMap(y,exam,st){
+  const mx=classMatrix(y,exam,st); const out={};
+  mx.perSlot.forEach(function(map,si){ out[si]={}; Object.keys(map).forEach(function(room){ out[si][room]=map[room].subj||''; }); });
+  return out;
+}
+function roomGroupKey(room){ if(/^1-/.test(room)) return '1'; if(/^2-/.test(room)) return '2'; if(/^3-/.test(room)) return '3'; if(room==='3階講義室') return 'L'; if(STANDBY_KEYS.indexOf(room)>=0) return 'W'; return 'X'+room; }
 function roomGroupClasses(rooms){
   return rooms.map(function(room,i){
     const k=roomGroupKey(room);
@@ -1562,13 +1573,11 @@ function renderPrintClassGrid(y,exam,st){
   pa.querySelectorAll('td.centry').forEach(function(td){
     const sb=td.querySelector('.sb'), nm=td.querySelector('.nm');
     if(sb&&sb.textContent){
-      if(textWidthMm(sb.textContent,7.5,false)>colW-2){
-        const ab=sb.textContent.split('・').map(function(tok){ return abbrSubject(tok); }).join('・');
-        if(ab!==sb.textContent) sb.textContent=ab;
-      }
-      fitEl(sb, colW-2, 7.5, false);
+      const ab=sb.textContent.split('・').map(function(tok){ return abbrSubject(tok); }).join('・');
+      if(ab!==sb.textContent) sb.textContent=ab;
+      fitEl(sb, colW-4, 9, false);
     }
-    if(nm) fitEl(nm, colW-2, 8.5, false);
+    if(nm) fitEl(nm, colW-4, 10.5, false);
   });
 }
 function renderPrintTable(y,exam,st){
@@ -1581,6 +1590,7 @@ function renderPrintTable(y,exam,st){
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } });
   });
   const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
+  const roomSubj=roomSubjMap(y,exam,st);
   function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   const n=Math.max(exam.slots.length,1);
   const totalW=277, nameW=24, roleW=18, sumW=9;
@@ -1620,14 +1630,27 @@ function renderPrintTable(y,exam,st){
       const mk=markAt(st.prefill,ti,si);
       const lb=(label[ti]&&label[ti][si])||'';
       const pmob=(lb==='待機1'||lb==='会議室')&&isMobilized(st,ti,si);
-      h+='<td class="'+(gb+dCls(si)).trim()+'">'+esc(mk||(lb+(pmob?'（実動）':'')))+'</td>';
+      if(mk){ h+='<td class="'+(gb+dCls(si)).trim()+'">'+esc(mk)+'</td>'; }
+      else if(lb){
+        const sj=(roomSubj[si]&&roomSubj[si][lb])||'';
+        h+='<td class="'+(gb+dCls(si)).trim()+'"><div class="suproom">'+esc(lb+(pmob?'（実動）':''))+'</div>'+(sj?'<div class="supsubj">'+esc(sj)+'</div>':'')+'</td>';
+      }
+      else { h+='<td class="'+(gb+dCls(si)).trim()+'"></td>'; }
     });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
     h+='<td class="'+gc+'">'+ts.sup+'</td><td class="'+gc+'">'+(ts.rinji||'')+'</td><td class="'+gc+'">'+ts.shukko+'</td><td class="'+gc+'">'+ts.kokakari+'</td><td class="'+gc+'">'+ts.prev+'</td><td class="'+gc+'">'+ts.total+'</td></tr>';
   });
   h+='</table>';
   el.innerHTML=h;
-  el.querySelectorAll('td.name').forEach(function(td){ fitEl(td, nameW-2, fs, false); });
+  el.querySelectorAll('td.name').forEach(function(td){ fitEl(td, nameW-4, fs, false); });
+  el.querySelectorAll('.suproom').forEach(function(dv){ fitEl(dv, slotW-2, fs, false); });
+  el.querySelectorAll('.supsubj').forEach(function(dv){
+    if(textWidthMm(dv.textContent, fs*0.75, false)>slotW-2){
+      const ab=dv.textContent.split('・').map(function(tok){ return abbrSubject(tok); }).join('・');
+      if(ab!==dv.textContent) dv.textContent=ab;
+    }
+    fitEl(dv, slotW-2, fs*0.75, false);
+  });
   el.querySelectorAll('td.subjcell').forEach(function(td){
     const base=fs*(td.classList.contains('multi')?0.68:0.85);
     td.querySelectorAll('span').forEach(function(sp){
@@ -1683,6 +1706,7 @@ function renderTeacherTable(y,exam,st,tableId,mode){
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } });
   });
   const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
+  const roomSubj=roomSubjMap(y,exam,st);
   function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   let h='<tr><th class="name">教員</th><th>役職</th>';
   exam.slots.forEach(function(s,si){ h+='<th class="'+(dCls(si)+(di.dateIdx[si]%2?' dtint':'')).trim()+'">'+esc(s.date)+'<br>'+s.period+'限</th>'; });
@@ -1699,7 +1723,8 @@ function renderTeacherTable(y,exam,st,tableId,mode){
       else if(label[ti]&&label[ti][si]!==undefined){
         const v=label[ti][si];
         const mob=(v==='待機1'||v==='会議室')&&isMobilized(st,ti,si);
-        h+='<td class="'+(STANDBY_KEYS.indexOf(v)>=0?'standby':'assign')+(mob?' mob':'')+cls+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(v)+(mob?'（実動）':'')+'</td>';
+        const sj=(roomSubj[si]&&roomSubj[si][v])||'';
+        h+='<td class="'+(STANDBY_KEYS.indexOf(v)>=0?'standby':'assign')+(mob?' mob':'')+cls+'" data-ti="'+ti+'" data-si="'+si+'"><div>'+esc(v)+(mob?'（実動）':'')+'</div>'+(sj?'<div style="font-size:11px;color:#555">'+esc(sj)+'</div>':'')+'</td>';
       } else { h+='<td class="empty'+cls+(di.dateIdx[si]%2?' dtint':'')+'" data-ti="'+ti+'" data-si="'+si+'"></td>'; }
     });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
@@ -2151,7 +2176,7 @@ $('btnAddTeacher').addEventListener('click',function(){
   wireTeacherRow(tr);
   markTeachersDirty();
 });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV36'); localStorage.removeItem('examSupervisorV35'); localStorage.removeItem('examSupervisorV34'); localStorage.removeItem('examSupervisorV33'); localStorage.removeItem('examSupervisorV32'); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV37'); localStorage.removeItem('examSupervisorV36'); localStorage.removeItem('examSupervisorV35'); localStorage.removeItem('examSupervisorV34'); localStorage.removeItem('examSupervisorV33'); localStorage.removeItem('examSupervisorV32'); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.currentYear; const m=$('updSettingsMsg'); if(m) m.textContent='未更新の変更があります'; }
 ['setG1','setG2','setTimeP1','setTimeP2','setTimeP3','setTimeP4'].forEach(function(id){
   $(id).addEventListener('change',function(){ markSettingsDirty(); });
@@ -2236,6 +2261,7 @@ $('btnUpdateRooms').addEventListener('click',function(){
 });
 function teacherTableAOA(y,exam,st){
   const eObj=examForAssign(y,exam), teachers=eObj.teachers;
+  const roomSubj=roomSubjMap(y,exam,st);
   const counts=computeCounts(eObj, st.assignments);
   const label={};
   Object.keys(st.assignments).forEach(function(si){ const a=st.assignments[si]; Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } }); });
@@ -2244,7 +2270,7 @@ function teacherTableAOA(y,exam,st){
   gi.order.forEach(function(ti){
     const t=teachers[ti];
     const row=[t.name,t.role||'',t.subject||''];
-    exam.slots.forEach(function(s,si){ const lb2=(label[ti]&&label[ti][si])||''; const mb2=(lb2==='待機1'||lb2==='会議室')&&isMobilized(st,ti,si); row.push(markAt(st.prefill,ti,si)||(lb2+(mb2?'（実動）':''))||''); });
+    exam.slots.forEach(function(s,si){ const lb2=(label[ti]&&label[ti][si])||''; const mb2=(lb2==='待機1'||lb2==='会議室')&&isMobilized(st,ti,si); const sj2=lb2?((roomSubj[si]&&roomSubj[si][lb2])||''):''; row.push(markAt(st.prefill,ti,si)||(lb2+(mb2?'（実動）':'')+(sj2?'\n'+sj2:''))||''); });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
     row.push(ts.sup,ts.rinji||'',ts.shukko,ts.kokakari,ts.prev,ts.total); aoa.push(row);
   });
