@@ -67,6 +67,7 @@ td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
+.stamp-btn.on{background:#2e7d32;color:#fff;border-color:#2e7d32;font-weight:bold}
 td.empty{cursor:pointer}
 .warn{background:#fdecea;border:1px solid #e5a09a;border-radius:8px;padding:8px 12px;margin:10px 0}
 .warn h3{margin:0 0 4px;font-size:14px;color:#922b21}
@@ -166,6 +167,16 @@ input[type=file]{font-size:13px}
           <span class="small">教員別表Excel読込：</span>
           <input type="file" id="fileInput" accept=".xlsx,.xls">
           <span id="uploadMsg" class="small"></span>
+        </div>
+        <div class="controls noprint" id="stampBar">
+          <span class="small">一括入力：</span>
+          <button class="stamp-btn" data-stamp="○">○</button>
+          <button class="stamp-btn" data-stamp="出">出</button>
+          <button class="stamp-btn" data-stamp="休">休</button>
+          <button class="stamp-btn" data-stamp="授">授</button>
+          <button class="stamp-btn" data-stamp="×">×</button>
+          <button class="stamp-btn" data-stamp="消">消す</button>
+          <span class="small" id="stampHint">ボタンを選ぶと、セルをタップするだけでその記号が入ります。同じ記号のセルをもう一度タップすると空欄に戻ります。選んだボタンをもう一度押すと、通常モード（タップでメニュー表示）に戻ります。</span>
         </div>
         <div class="scroll"><table id="teacherTable"></table></div>
         <p class="small">黄色セル＝事前記入（タップで変更）。待機1・会議室は、実際に動いたときだけ数えます（ステップ④で「実動」を付けます）。待機2は1日1回として合計に入ります。</p>
@@ -1202,7 +1213,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV27';
+const LS_KEY='examSupervisorV28';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1211,6 +1222,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s27=JSON.parse(localStorage.getItem('examSupervisorV27')); if(s27&&s27.years&&s27.years[s27.currentYear]) return normalizeState(s27); }catch(e){}
   try{ const s26=JSON.parse(localStorage.getItem('examSupervisorV26')); if(s26&&s26.years&&s26.years[s26.currentYear]) return normalizeState(s26); }catch(e){}
   try{ const s25=JSON.parse(localStorage.getItem('examSupervisorV25')); if(s25&&s25.years&&s25.years[s25.currentYear]) return normalizeState(s25); }catch(e){}
   try{ const s24=JSON.parse(localStorage.getItem('examSupervisorV24')); if(s24&&s24.years&&s24.years[s24.currentYear]) return normalizeState(s24); }catch(e){}
@@ -1244,6 +1256,7 @@ let loggedIn=false;
 let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
+let stampMark=null;
 function curYear(){ return state.years[state.currentYear]; }
 function curExam(){
   const y=curYear(); if(!y.exams.length) return null;
@@ -1470,6 +1483,7 @@ function renderExam(){
   $('examStatus').className='badge '+(locked?'locked':'open');
   $('btnConfirm').textContent=locked?'確定解除':'確定';
   ['btnShuffle','btnClear'].forEach(function(id){ $(id).disabled=locked; });
+  document.querySelectorAll('.stamp-btn').forEach(function(b){ b.disabled=locked; });
   $('fileInput').disabled=locked;
   for(let n=1;n<=5;n++){ const pn=$('estep'+n); if(pn) pn.style.display=examStep===n?'block':'none'; }
   $('examOutline').textContent=examOutline(exam);
@@ -1525,6 +1539,7 @@ function renderTeacherTable(y,exam,st,tableId,mode){
         let room=null; Object.keys(a).forEach(function(k){ if(a[k]===ti) room=k; });
         if(room){ openSupMenu(si,room); return; }
       }
+      if(mode!=='confirm'&&stampMark){ applyStamp(ti,si); return; }
       openMarkMenu(ti,si);
     });
   });
@@ -1762,6 +1777,34 @@ function removeAssignmentOf(st,si,ti){
   const a=st.assignments[si]; if(!a) return;
   Object.keys(a).forEach(function(k){ if(a[k]===ti) delete a[k]; });
 }
+function applyStamp(ti,si){
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  const st=examStateOf(y,exam.id);
+  if(st.confirmed) return;
+  const cur=markAt(st.prefill,ti,si);
+  if(stampMark==='消'){
+    if(cur){ delete st.prefill[String(ti)][String(si)]; saveState(); render(); }
+    return;
+  }
+  if(cur===stampMark){ delete st.prefill[String(ti)][String(si)]; }
+  else {
+    if(!st.prefill[String(ti)]) st.prefill[String(ti)]={};
+    st.prefill[String(ti)][String(si)]=stampMark;
+    removeAssignmentOf(st,si,ti);
+  }
+  saveState(); render();
+}
+function syncStampUI(){
+  document.querySelectorAll('.stamp-btn').forEach(function(b){ b.classList.toggle('on', b.dataset.stamp===stampMark); });
+  const hint=$('stampHint');
+  if(hint) hint.textContent=stampMark?('入力中：'+(stampMark==='消'?'消す':stampMark)+'（セルをタップで入力、同じ記号のセルはもう一度タップで空欄に戻ります）'):'ボタンを選ぶと、セルをタップするだけでその記号が入ります。同じ記号のセルをもう一度タップすると空欄に戻ります。選んだボタンをもう一度押すと、通常モード（タップでメニュー表示）に戻ります。';
+}
+document.querySelectorAll('.stamp-btn').forEach(function(b){
+  b.addEventListener('click',function(){
+    stampMark=(stampMark===b.dataset.stamp)?null:b.dataset.stamp;
+    syncStampUI();
+  });
+});
 function openMarkMenu(ti,si){
   if(guardLocked()) return;
   const y=curYear(), exam=curExam(), st=examStateOf(y,exam.id), eObj=examForAssign(y,exam);
@@ -1875,7 +1918,7 @@ $('btnAddExam').addEventListener('click',function(){
 });
 $('btnAddMaster').addEventListener('click',function(){ const y=curYear(); if(!y.subjects) y.subjects=[]; y.subjects.push({name:'',track:'3年共通',rooms:[]}); saveState(); render(); });
 $('btnAddTeacher').addEventListener('click',function(){ curYear().teachers.push({name:'新しい教員',gradeRole:'',division:'',total:0}); saveState(); render(); });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 ['setG1','setG2'].forEach(function(id){
   $(id).addEventListener('change',function(){
     const y=curYear();
