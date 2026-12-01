@@ -1365,7 +1365,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV42';
+const LS_KEY='examSupervisorV43';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1374,6 +1374,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s42=JSON.parse(localStorage.getItem('examSupervisorV42')); if(s42&&s42.years&&s42.years[s42.currentYear]) return normalizeState(s42); }catch(e){}
   try{ const s41=JSON.parse(localStorage.getItem('examSupervisorV41')); if(s41&&s41.years&&s41.years[s41.currentYear]) return normalizeState(s41); }catch(e){}
   try{ const s40=JSON.parse(localStorage.getItem('examSupervisorV40')); if(s40&&s40.years&&s40.years[s40.currentYear]) return normalizeState(s40); }catch(e){}
   try{ const s39=JSON.parse(localStorage.getItem('examSupervisorV39')); if(s39&&s39.years&&s39.years[s39.currentYear]) return normalizeState(s39); }catch(e){}
@@ -2206,27 +2207,43 @@ document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventL
   document.querySelectorAll('.backbasic').forEach(function(b){ b.addEventListener('click',function(){ currentView='basic'; render(); }); });
 $('btnHome').addEventListener('click',function(){ currentView='home'; render(); });
 $('cardSettings').addEventListener('click',function(){ currentView='basic'; render(); });
+function resumeWipExam(y,exam){
+  state.currentExamId=exam.id; saveState();
+  const st=examStateOf(y,exam.id);
+  examStep=Object.keys(st.assignments||{}).length?4:2;
+  currentView='exam'; render();
+}
+function openWipPopup(){
+  const y=curYear();
+  const wip=y.exams.filter(function(e){ return examInProgress(y,e); });
+  if(!wip.length){ examStep=1; currentView='exam'; render(); return; }
+  const names=wip.map(function(e){ return e.name; }).join('、');
+  openModal('作成途中の考査（'+names+'）があります。作業を再開しますか？',[
+    {label:'はい', cls:'go', fn:function(){
+      const btns=wip.map(function(e){ return {label:e.name, cls:'go', fn:function(){ resumeWipExam(y,e); }}; });
+      openModal('どの考査を再開しますか？', btns);
+    }},
+    {label:'いいえ', cls:'', fn:function(){
+      openModal('新規で考査監督表を作成しますか？',[
+        {label:'新規で作成する', cls:'go', fn:function(){ examStep=1; currentView='exam'; render(); }},
+        {label:'作成途中の考査の作業データを削除する', cls:'danger', fn:function(){
+          const btns=wip.map(function(e){ return {label:e.name, cls:'danger', fn:function(){
+            if(confirm('「'+e.name+'」の事前記入・割当をすべて消して、最初からやり直しますか？')){
+              resetExamWork(y,e); state.currentExamId=e.id; saveState();
+              if(y.exams.some(function(x){ return examInProgress(y,x); })) openWipPopup();
+              else { examStep=1; currentView='exam'; render(); }
+            }
+          }}; });
+          openModal('どの考査の作業データを削除しますか？', btns);
+        }}
+      ]);
+    }}
+  ]);
+}
 $('cardExam').addEventListener('click',function(){
   const y=curYear();
   const wip=y.exams.filter(function(e){ return examInProgress(y,e); });
-  if(wip.length){
-    const names=wip.map(function(e){ return e.name; }).join('、');
-    openModal('作成途中の考査（'+names+'）があります。作業を再開しますか？',[
-      {label:'はい', cls:'go', fn:function(){
-        const tgt=wip.filter(function(e){ return e.id===state.currentExamId; })[0]||wip[0];
-        state.currentExamId=tgt.id; saveState();
-        const st=examStateOf(y,tgt.id);
-        examStep=Object.keys(st.assignments||{}).length?4:2;
-        currentView='exam'; render();
-      }},
-      {label:'いいえ', cls:'', fn:function(){ examStep=1; currentView='exam'; render(); }},
-      {label:'中断して最初からやり直す', cls:'danger', fn:function(){
-        const tgt=wip.filter(function(e){ return e.id===state.currentExamId; })[0]||wip[0];
-        if(confirm('「'+tgt.name+'」の事前記入・割当をすべて消して、最初からやり直しますか？')){ resetExamWork(y,tgt); state.currentExamId=tgt.id; saveState(); examStep=1; currentView='exam'; render(); }
-      }}
-    ]);
-    return;
-  }
+  if(wip.length){ openWipPopup(); return; }
   const exam=curExam();
   if(exam){ const st=examStateOf(y,exam.id); examStep=st.confirmed?5:1; } else examStep=1;
   currentView='exam'; render();
