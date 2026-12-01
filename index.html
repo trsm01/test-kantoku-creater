@@ -20,6 +20,7 @@ button.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
 .homecard{flex:1 1 260px;max-width:380px;min-height:150px;border-radius:14px;border:2px solid #1f4e79;background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;box-shadow:0 2px 8px rgba(31,78,121,.15)}
 .homecard:hover{background:#eaf2fa}
 .homecard{position:relative}
+.unreg-badge{position:absolute;top:10px;right:10px;background:#c0392b;color:#fff;font-size:12px;font-weight:700;border-radius:10px;padding:2px 10px}
 .stepnum{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#1f4e79;color:#fff;font-weight:bold;font-size:15px;flex:none}
 .homecard .stepnum{position:absolute;top:12px;left:12px}
 .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
@@ -139,7 +140,7 @@ input[type=file]{font-size:13px}
   </section>
   <section id="view-basic" class="view" style="display:none">
     <div class="homecards">
-      <button class="homecard" data-basic="basictpl"><span class="stepnum">⓪</span><span class="hc-title">基本情報ひな型</span><span class="hc-sub">計画・教員・科目・設定を1ファイルで入出力</span></button>
+      <button class="homecard" data-basic="basictpl"><span id="basicUnregBadge" class="unreg-badge" style="display:none">未登録</span><span class="stepnum">⓪</span><span class="hc-title">基本情報ひな型</span><span class="hc-sub">計画・教員・科目・設定を1ファイルで入出力</span></button>
       <button class="homecard" data-basic="plan"><span class="stepnum">1</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
       <button class="homecard" data-basic="rooms"><span class="stepnum">2</span><span class="hc-title">科目登録</span><span class="hc-sub">科目と実施教室の登録</span></button>
       <button class="homecard" data-basic="teachers"><span class="stepnum">3</span><span class="hc-title">教員一覧</span><span class="hc-sub">氏名・学年・分掌の登録</span></button>
@@ -196,7 +197,7 @@ input[type=file]{font-size:13px}
   <section id="view-basictpl" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
     <h3>⓪ 基本情報ひな型（1ファイル）</h3>
-    <p class="small">年間考査計画・教員一覧・科目登録・教室と試験時間を、1つのExcelファイル（シート4枚）で出し入れできます。ダウンロード時点の登録内容が入った状態で出力されます。</p>
+    <p class="small">年間考査計画・教員一覧・科目登録・教室と試験時間を、1つのExcelファイル（シート4枚）で出し入れできます。ひな型は空の状態で出力されます（登録内容は入りません）。記入して読み込むと、その内容で置き換わります。空のままのシートは、読み込んでも置き換わりません。</p>
     <div class="controls noprint">
       <button id="btnTplAll" class="primary">基本情報ひな型をダウンロード</button>
     </div>
@@ -1105,6 +1106,10 @@ function parseSubjectsTemplate(rows){
 function masterToSubjects(entries){
   return (entries||[]).map(function(e){ return { name:e.pattern, track:e.row==='b'?'3年文':(e.row==='r'?'3年理':'3年共通'), rooms:e.rooms||[] }; });
 }
+function buildBlankCombinedTemplate(){
+  const blank={ exams:[], teachers:[], subjects:[], settings:{ g1rooms:[], g2rooms:[], times:{p1:'',p2:'',p3:'',p4:''} } };
+  return buildCombinedTemplate(blank);
+}
 function buildCombinedTemplate(y){
   return [
     { name:'考査計画', aoa:buildPlanTemplateAOA(y) },
@@ -1117,7 +1122,7 @@ function buildCombinedTemplate(y){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV24';
+const LS_KEY='examSupervisorV25';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1126,6 +1131,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s24=JSON.parse(localStorage.getItem('examSupervisorV24')); if(s24&&s24.years&&s24.years[s24.currentYear]) return normalizeState(s24); }catch(e){}
   try{ const s23=JSON.parse(localStorage.getItem('examSupervisorV23')); if(s23&&s23.years&&s23.years[s23.currentYear]) return normalizeState(s23); }catch(e){}
   try{ const s22=JSON.parse(localStorage.getItem('examSupervisorV22')); if(s22&&s22.years&&s22.years[s22.currentYear]) return normalizeState(s22); }catch(e){}
   try{ const s21=JSON.parse(localStorage.getItem('examSupervisorV21')); if(s21&&s21.years&&s21.years[s21.currentYear]) return normalizeState(s21); }catch(e){}
@@ -1174,6 +1180,8 @@ function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,
 // ---------- render ----------
 function render(){
   $('yearBadge').textContent=state.currentYear+'年度';
+  const ub=$('basicUnregBadge');
+  if(ub){ const y0=curYear(); ub.style.display=(y0&&!(y0.exams&&y0.exams.length))?'':'none'; }
   document.querySelectorAll('.view').forEach(function(v){ v.style.display='none'; v.classList.remove('printtarget'); });
   const view=$('view-'+currentView); if(view){ view.style.display='block'; view.classList.add('printtarget'); }
   if(currentView==='exam') renderExam();
@@ -1769,7 +1777,7 @@ $('btnAddExam').addEventListener('click',function(){
 });
 $('btnAddMaster').addEventListener('click',function(){ const y=curYear(); if(!y.subjects) y.subjects=[]; y.subjects.push({name:'',track:'3年共通',rooms:[]}); saveState(); render(); });
 $('btnAddTeacher').addEventListener('click',function(){ curYear().teachers.push({name:'新しい教員',gradeRole:'',division:'',total:0}); saveState(); render(); });
-$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
+$('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 ['setG1','setG2'].forEach(function(id){
   $(id).addEventListener('change',function(){
     const y=curYear();
@@ -1832,6 +1840,7 @@ function exportExcel(){
 const COMBINED_HELP=[
  '基本情報ひな型の記入方法です。シートが4枚あります（考査計画・教員一覧・科目・設定）。',
  '各シートの1行目にある目印は消さないでください。読み込み時に、この目印でシートを見分けます。',
+ 'このひな型は空の状態で出力されます。必要なシートだけ記入すれば大丈夫です（空のシートは読み込んでも置き換わりません）。',
  '',
  '【考査計画】1行＝1科目です。考査名・日付・時限は行ごとに書いてください。複数科目は行を分けてください。',
  '日付は「10月20日（火）」の形、時限は数字です。',
@@ -1848,7 +1857,7 @@ const COMBINED_HELP=[
 $('btnTplAll').addEventListener('click',function(){
   if(!window.XLSX){ alert('Excelのダウンロードにはネット接続が必要です（表計算ライブラリが読み込めていません）。接続してから開き直してください。'); return; }
   const wb=XLSX.utils.book_new();
-  buildCombinedTemplate(curYear()).forEach(function(sh){ XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh.aoa), sh.name); });
+  buildBlankCombinedTemplate().forEach(function(sh){ XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sh.aoa), sh.name); });
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(COMBINED_HELP.map(function(h){ return [h]; })), '記入方法');
   XLSX.writeFile(wb, '基本情報ひな型_'+state.currentYear+'年度.xlsx');
 });
