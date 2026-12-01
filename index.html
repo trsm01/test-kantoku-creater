@@ -215,7 +215,7 @@ input[type=file]{font-size:13px}
   </section>
   <section id="view-basic" class="view" style="display:none">
     <div class="homecards">
-      <button class="homecard" data-basic="settings"><span class="stepnum">1</span><span class="hc-title">教室・時間</span><span class="hc-sub">1・2年のHR教室と試験時間</span></button>
+      <button class="homecard" data-basic="settings"><span class="stepnum">1</span><span class="hc-title">教室・時間</span><span class="hc-sub">教室と試験時間（基本／3学年末）</span></button>
       <button class="homecard" data-basic="rooms"><span class="stepnum">2</span><span class="hc-title">科目登録</span><span class="hc-sub">科目と実施教室の登録</span></button>
       <button class="homecard" data-basic="plan"><span class="stepnum">3</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
       <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員一覧</span><span class="hc-sub">氏名・学年・分掌の登録</span></button>
@@ -295,7 +295,7 @@ input[type=file]{font-size:13px}
 
   <section id="view-plan" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
-    <h3>① 年間考査計画</h3>
+    <h3>③ 年間考査計画</h3>
     <div class="controls noprint">
       <input type="text" id="newExamName" placeholder="新しい考査名（例：１学期 中間考査）" size="28">
       <button id="btnAddExam">考査を追加</button>
@@ -327,7 +327,7 @@ input[type=file]{font-size:13px}
 
   <section id="view-teachers" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
-    <h3>③ 教員一覧</h3>
+    <h3>④ 教員一覧</h3>
     <div class="controls noprint">
       <button id="btnTplTeachers">ひな型Excelをダウンロード</button>
       <span class="small">教員一覧Excel読込：</span>
@@ -343,14 +343,20 @@ input[type=file]{font-size:13px}
 
   <section id="view-settings" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
-    <h3>④ 教室・試験時間</h3>
+    <h3>① 教室・試験時間</h3>
     <table style="width:auto">
       <tr><th>1年のHR教室（カンマ区切り）</th><td><input type="text" id="setG1" size="42"></td></tr>
       <tr><th>2年のHR教室（カンマ区切り）</th><td><input type="text" id="setG2" size="42"></td></tr>
-      <tr><th>試験時間（1時間目）</th><td><input type="text" id="setTimeP1" size="20"></td></tr>
-      <tr><th>試験時間（2時間目）</th><td><input type="text" id="setTimeP2" size="20"></td></tr>
-      <tr><th>試験時間（3時間目）</th><td><input type="text" id="setTimeP3" size="20"></td></tr>
-      <tr><th>試験時間（4時間目）</th><td><input type="text" id="setTimeP4" size="20"></td></tr>
+      <tr><th>3年のHR教室（カンマ区切り）</th><td><input type="text" id="setG3" size="42"></td></tr>
+      <tr><th>その他の教室（カンマ区切り）</th><td><input type="text" id="setExtra" size="42"></td></tr>
+      <tr><th>試験時間【基本】（1時間目）</th><td><input type="text" id="setTimeP1" size="20"></td></tr>
+      <tr><th>試験時間【基本】（2時間目）</th><td><input type="text" id="setTimeP2" size="20"></td></tr>
+      <tr><th>試験時間【基本】（3時間目）</th><td><input type="text" id="setTimeP3" size="20"></td></tr>
+      <tr><th>試験時間【基本】（4時間目）</th><td><input type="text" id="setTimeP4" size="20"></td></tr>
+      <tr><th>試験時間【3学年末】（1時間目）</th><td><input type="text" id="setTimeG3P1" size="20"></td></tr>
+      <tr><th>試験時間【3学年末】（2時間目）</th><td><input type="text" id="setTimeG3P2" size="20"></td></tr>
+      <tr><th>試験時間【3学年末】（3時間目）</th><td><input type="text" id="setTimeG3P3" size="20"></td></tr>
+      <tr><th>試験時間【3学年末】（4時間目）</th><td><input type="text" id="setTimeG3P4" size="20"></td></tr>
     </table>
     <div class="controls noprint">
       <button id="btnTplSettings">ひな型Excelをダウンロード</button>
@@ -413,7 +419,9 @@ const HR4=['3-1','3-2','3-3','3-4'];
 const HR_B=['3-2','3-3','3-4'];
 const HR_R=['3-1'];
 function trackHR(row){ return row==='b'?HR_B:HR_R; }
-const DEFAULT_SETTINGS={ g1rooms:['1-1','1-2','1-3','1-4','1-5'], g2rooms:['2-1','2-2','2-3','2-4','2-5'], times:{ p1:'9:00〜9:50', p2:'10:05〜10:55', p3:'11:10〜12:00', p4:'12:15〜13:05' } };
+const DEFAULT_SETTINGS={ g1rooms:['1-1','1-2','1-3','1-4','1-5'], g2rooms:['2-1','2-2','2-3','2-4','2-5'], g3rooms:['3-1','3-2','3-3','3-4'], extraRooms:['3階講義室'], times:{ p1:'9:00〜9:50', p2:'10:05〜10:55', p3:'11:10〜12:00', p4:'12:15〜13:05' }, timesG3:{ p1:'9:00〜9:50', p2:'10:00〜10:50', p3:'11:00〜11:50', p4:'12:00〜12:50' } };
+function defaultTimeStyle(name){ const n=fw2hw(String(name||'')); return (n.indexOf('学年末')>=0&&n.indexOf('3年')>=0)?'g3':'basic'; }
+function timesFor(y,exam){ const st=(y&&y.settings)||DEFAULT_SETTINGS; if(exam&&exam.timeStyle==='g3') return st.timesG3||DEFAULT_SETTINGS.timesG3; return st.times||DEFAULT_SETTINGS.times; }
 const DEFAULT_MASTER=[
  {pattern:'フードデザイン',rooms:['3-2','3-4'],row:'any'},
  {pattern:'世界史探究',rooms:['3-1','3-4'],row:'any'},
@@ -480,7 +488,7 @@ function trackRoomsFallback(track, settings){
   if(track==='2年') return (settings&&settings.g2rooms)||[];
   if(track==='3年文') return HR_B;
   if(track==='3年理') return HR_R;
-  return HR4;
+  return (settings&&settings.g3rooms&&settings.g3rooms.length)?settings.g3rooms:HR4;
 }
 function roomsForSlot(slot,cfg){
   const settings=(cfg&&cfg.settings)||DEFAULT_SETTINGS;
@@ -842,6 +850,10 @@ function normalizeSettings(y){
   if(!y.settings) y.settings=deepCopy(DEFAULT_SETTINGS);
   const t=y.settings.times||{}, d=DEFAULT_SETTINGS.times;
   y.settings.times={ p1:t.p1||d.p1, p2:t.p2||d.p2, p3:t.p3||d.p3, p4:t.p4||d.p4 };
+  const t3=y.settings.timesG3||{}, d3=DEFAULT_SETTINGS.timesG3;
+  y.settings.timesG3={ p1:t3.p1||d3.p1, p2:t3.p2||d3.p2, p3:t3.p3||d3.p3, p4:t3.p4||d3.p4 };
+  if(!Array.isArray(y.settings.g3rooms)||!y.settings.g3rooms.length) y.settings.g3rooms=DEFAULT_SETTINGS.g3rooms.slice();
+  if(!Array.isArray(y.settings.extraRooms)) y.settings.extraRooms=DEFAULT_SETTINGS.extraRooms.slice();
 }
 function fixMasterSeed(y){
   if(!y||!y.master) return;
@@ -849,7 +861,7 @@ function fixMasterSeed(y){
     if(m&&m.pattern==='総合古典'&&m.row==='any'&&Array.isArray(m.rooms)&&m.rooms.join(',')==='3-1,3-2,3-3,3-4'){ m.rooms=['3-2','3-3','3-4']; m.row='b'; }
   });
 }
-function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ if(y.exams) sortExamList(y.exams); normalizeSettings(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); } }); return s; }
+function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); } }); return s; }
 function buildInitialYear(initialExams){
   const first=initialExams[0];
   const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}; });
@@ -1304,18 +1316,25 @@ function buildSettingsTemplateAOA(y){
   const aoa=[[TPL_MARK,'settings','v2']];
   (st.g1rooms||[]).forEach(function(r){ aoa.push(['教室','1年',r]); });
   (st.g2rooms||[]).forEach(function(r){ aoa.push(['教室','2年',r]); });
+  (st.g3rooms||[]).forEach(function(r){ aoa.push(['教室','3年',r]); });
+  (st.extraRooms||[]).forEach(function(r){ aoa.push(['教室','その他',r]); });
   [['1時間目','p1'],['2時間目','p2'],['3時間目','p3'],['4時間目','p4']].forEach(function(pr){ aoa.push(['試験時間',pr[0],t[pr[1]]||'']); });
+  const t3=st.timesG3||{}; [['1時間目','p1'],['2時間目','p2'],['3時間目','p3'],['4時間目','p4']].forEach(function(pr){ aoa.push(['試験時間（3学年末）',pr[0],t3[pr[1]]||'']); });
   return aoa;
 }
 function parseSettingsTemplate(rows){
   if(tplVer(rows)==='v2'){
-    const out={ g1rooms:[], g2rooms:[], times:{} }; let found=false;
+    const out={ g1rooms:[], g2rooms:[], g3rooms:[], extraRooms:[], times:{}, timesG3:{} }; let found=false;
     for(let r=1;r<rows.length;r++){
       const row=rows[r]||[];
       const kind=tplCell(row[0]), a=tplCell(row[1]), b=tplCell(row[2]);
       if(kind==='教室'&&b){
         if(a==='1年'){ out.g1rooms.push(b); found=true; }
         else if(a==='2年'){ out.g2rooms.push(b); found=true; }
+        else if(a==='3年'){ out.g3rooms.push(b); found=true; }
+        else if(a==='その他'){ out.extraRooms.push(b); found=true; }
+      } else if(kind==='試験時間（3学年末）'&&b){
+        const m=a.match(/^([1-4])時間目/); if(m){ out.timesG3['p'+m[1]]=b; found=true; }
       } else if(kind==='試験時間'&&b){
         const m=a.match(/^([1-4])時間目/); if(m){ out.times['p'+m[1]]=b; found=true; }
       }
@@ -1323,6 +1342,8 @@ function parseSettingsTemplate(rows){
     if(!found) return null;
     if(!out.g1rooms.length) out.g1rooms=null;
     if(!out.g2rooms.length) out.g2rooms=null;
+    if(!out.g3rooms.length) out.g3rooms=null;
+    if(!out.extraRooms.length) out.extraRooms=null;
     return out;
   }
   const out={ g1rooms:null, g2rooms:null, times:{} }; let found=false;
@@ -1444,7 +1465,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV61';
+const LS_KEY='examSupervisorV62';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1453,6 +1474,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s61=JSON.parse(localStorage.getItem('examSupervisorV61')); if(s61&&s61.years&&s61.years[s61.currentYear]) return normalizeState(s61); }catch(e){}
   try{ const s60=JSON.parse(localStorage.getItem('examSupervisorV60')); if(s60&&s60.years&&s60.years[s60.currentYear]) return normalizeState(s60); }catch(e){}
   try{ const s59=JSON.parse(localStorage.getItem('examSupervisorV59')); if(s59&&s59.years&&s59.years[s59.currentYear]) return normalizeState(s59); }catch(e){}
   try{ const s58=JSON.parse(localStorage.getItem('examSupervisorV58')); if(s58&&s58.years&&s58.years[s58.currentYear]) return normalizeState(s58); }catch(e){}
@@ -1512,7 +1534,7 @@ function loadState(){
   try{ const s4=JSON.parse(localStorage.getItem('examSupervisorV4')); if(s4&&s4.years&&s4.years[s4.currentYear]) return normalizeState(s4); }catch(e){}
   try{ const s3=JSON.parse(localStorage.getItem('examSupervisorV3')); if(s3&&s3.years&&s3.years[s3.currentYear]) return normalizeState(s3); }catch(e){}
   try{ const s2=JSON.parse(localStorage.getItem('examSupervisorV2')); if(s2&&s2.years&&s2.years[s2.currentYear]) return normalizeState(s2); }catch(e){}
-  return freshState();
+  return normalizeState(freshState());
 }
 function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
 let state=loadState();
@@ -1674,7 +1696,7 @@ function renderClassList(y,exam,st){
 function renderPrintClassGrid(y,exam,st){
   const pa=$('printClassArea'); if(!pa) return;
   const mx=classMatrix(y,exam,st);
-  const times=(y.settings&&y.settings.times)||{};
+  const times=timesFor(y,exam);
   const days=[];
   exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
   const n=Math.max(exam.slots.length,1);
@@ -2029,7 +2051,7 @@ function renderPlan(){
   if(planDirty&&planDirtyYear===state.currentYear) return;
   y.exams.forEach(function(exam){
     const st=examStateOf(y,exam.id);
-    h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
+    h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <select class="exam-tstyle" data-exam="'+exam.id+'"><option value="basic"'+(exam.timeStyle!=='g3'?' selected':'')+'>時間：基本</option><option value="g3"'+(exam.timeStyle==='g3'?' selected':'')+'>時間：3学年末</option></select> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
     h+='<div class="scroll"><table><tr><th>日付</th><th>時限</th><th>1年 科目</th><th>2年 科目</th><th>3年（文）科目</th><th>3年（理）科目</th><th></th></tr>';
     exam.slots.forEach(function(s,si){
       h+='<tr><td><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="date" value="'+esc(s.date||'')+'" size="12"></td>'
@@ -2046,6 +2068,9 @@ function renderPlan(){
   area.innerHTML=h;
   area.querySelectorAll('.exam-name').forEach(function(inp){
     inp.addEventListener('change',function(){ markPlanDirty(); });
+  });
+  area.querySelectorAll('.exam-tstyle').forEach(function(sel){
+    sel.addEventListener('change',function(){ markPlanDirty(); });
   });
   area.querySelectorAll('.slot-in').forEach(function(inp){
     inp.addEventListener('change',function(){ markPlanDirty(); });
@@ -2251,6 +2276,10 @@ function renderSettings(){
   if(settingsDirty&&settingsDirtyYear===state.currentYear) return;
   $('setG1').value=(s.g1rooms||[]).join(',');
   $('setG2').value=(s.g2rooms||[]).join(',');
+  $('setG3').value=(s.g3rooms||[]).join(',');
+  $('setExtra').value=(s.extraRooms||[]).join(',');
+  $('setTimeG3P1').value=(s.timesG3&&s.timesG3.p1)||''; $('setTimeG3P2').value=(s.timesG3&&s.timesG3.p2)||'';
+  $('setTimeG3P3').value=(s.timesG3&&s.timesG3.p3)||''; $('setTimeG3P4').value=(s.timesG3&&s.timesG3.p4)||'';
   $('setTimeP1').value=(s.times&&s.times.p1)||'';
   $('setTimeP2').value=(s.times&&s.times.p2)||'';
   $('setTimeP3').value=(s.times&&s.times.p3)||'';
@@ -2592,7 +2621,7 @@ $('btnAddTeacher').addEventListener('click',function(){
 });
 $('btnReset').addEventListener('click',function(){ if(confirm('保存データを消して初期データに戻しますか？')){ localStorage.removeItem(LS_KEY); localStorage.removeItem('examSupervisorV37'); localStorage.removeItem('examSupervisorV36'); localStorage.removeItem('examSupervisorV35'); localStorage.removeItem('examSupervisorV34'); localStorage.removeItem('examSupervisorV33'); localStorage.removeItem('examSupervisorV32'); localStorage.removeItem('examSupervisorV31'); localStorage.removeItem('examSupervisorV30'); localStorage.removeItem('examSupervisorV29'); localStorage.removeItem('examSupervisorV28'); localStorage.removeItem('examSupervisorV27'); localStorage.removeItem('examSupervisorV26'); localStorage.removeItem('examSupervisorV25'); localStorage.removeItem('examSupervisorV24'); localStorage.removeItem('examSupervisorV23'); localStorage.removeItem('examSupervisorV22'); localStorage.removeItem('examSupervisorV21'); localStorage.removeItem('examSupervisorV20'); localStorage.removeItem('examSupervisorV19'); localStorage.removeItem('examSupervisorV18'); localStorage.removeItem('examSupervisorV17'); localStorage.removeItem('examSupervisorV16'); localStorage.removeItem('examSupervisorV15'); localStorage.removeItem('examSupervisorV14'); localStorage.removeItem('examSupervisorV13'); localStorage.removeItem('examSupervisorV12'); localStorage.removeItem('examSupervisorV11'); localStorage.removeItem('examSupervisorV10'); localStorage.removeItem('examSupervisorV9'); localStorage.removeItem('examSupervisorV8'); localStorage.removeItem('examSupervisorV7'); localStorage.removeItem('examSupervisorV6'); localStorage.removeItem('examSupervisorV5'); localStorage.removeItem('examSupervisorV4'); localStorage.removeItem('examSupervisorV3'); localStorage.removeItem('examSupervisorV2'); state=freshState(); saveState(); render(); } });
 function markSettingsDirty(){ settingsDirty=true; settingsDirtyYear=state.currentYear; const m=$('updSettingsMsg'); if(m) m.textContent='未更新の変更があります'; }
-['setG1','setG2','setTimeP1','setTimeP2','setTimeP3','setTimeP4'].forEach(function(id){
+['setG1','setG2','setG3','setExtra','setTimeP1','setTimeP2','setTimeP3','setTimeP4','setTimeG3P1','setTimeG3P2','setTimeG3P3','setTimeG3P4'].forEach(function(id){
   $(id).addEventListener('change',function(){ markSettingsDirty(); });
   $(id).addEventListener('input',function(){ markSettingsDirty(); });
 });
@@ -2601,6 +2630,11 @@ $('btnUpdateSettings').addEventListener('click',function(){
   const split=function(v){ return v.split(/[,、，]/).map(function(x){ return normStr(x).trim(); }).filter(Boolean); };
   y.settings.g1rooms=split($('setG1').value);
   y.settings.g2rooms=split($('setG2').value);
+  y.settings.g3rooms=split($('setG3').value);
+  y.settings.extraRooms=split($('setExtra').value);
+  if(!y.settings.timesG3) y.settings.timesG3={};
+  y.settings.timesG3.p1=normStr($('setTimeG3P1').value).trim(); y.settings.timesG3.p2=normStr($('setTimeG3P2').value).trim();
+  y.settings.timesG3.p3=normStr($('setTimeG3P3').value).trim(); y.settings.timesG3.p4=normStr($('setTimeG3P4').value).trim();
   y.settings.times.p1=normStr($('setTimeP1').value).trim(); y.settings.times.p2=normStr($('setTimeP2').value).trim();
   y.settings.times.p3=normStr($('setTimeP3').value).trim(); y.settings.times.p4=normStr($('setTimeP4').value).trim();
   settingsDirty=false;
@@ -2611,6 +2645,9 @@ $('btnUpdatePlan').addEventListener('click',function(){
   const y=curYear(); const area=$('planArea');
   area.querySelectorAll('.exam-name').forEach(function(inp){
     const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex) ex.name=fw2hw(inp.value);
+  });
+  area.querySelectorAll('.exam-tstyle').forEach(function(sel){
+    const ex=y.exams.find(function(e){ return e.id===sel.dataset.exam; }); if(ex) ex.timeStyle=sel.value;
   });
   area.querySelectorAll('.slot-in').forEach(function(inp){
     const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
@@ -2788,7 +2825,10 @@ $('settingsFile').addEventListener('change',function(){
     const y=curYear(); let changed=false;
     if(stp.g1rooms&&stp.g1rooms.length){ y.settings.g1rooms=stp.g1rooms; changed=true; }
     if(stp.g2rooms&&stp.g2rooms.length){ y.settings.g2rooms=stp.g2rooms; changed=true; }
+    if(stp.g3rooms&&stp.g3rooms.length){ y.settings.g3rooms=stp.g3rooms; changed=true; }
+    if(stp.extraRooms&&stp.extraRooms.length){ y.settings.extraRooms=stp.extraRooms; changed=true; }
     ['p1','p2','p3','p4'].forEach(function(k){ if(stp.times&&stp.times[k]){ y.settings.times[k]=stp.times[k]; changed=true; } });
+    ['p1','p2','p3','p4'].forEach(function(k){ if(stp.timesG3&&stp.timesG3[k]){ if(!y.settings.timesG3) y.settings.timesG3={}; y.settings.timesG3[k]=stp.timesG3[k]; changed=true; } });
     if(!changed){ msg.textContent='設定が空でした（変更はありません）。'; return; }
     settingsDirty=false;
     saveState(); render();
