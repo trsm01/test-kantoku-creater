@@ -1409,7 +1409,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV56';
+const LS_KEY='examSupervisorV57';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1418,6 +1418,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s56=JSON.parse(localStorage.getItem('examSupervisorV56')); if(s56&&s56.years&&s56.years[s56.currentYear]) return normalizeState(s56); }catch(e){}
   try{ const s55=JSON.parse(localStorage.getItem('examSupervisorV55')); if(s55&&s55.years&&s55.years[s55.currentYear]) return normalizeState(s55); }catch(e){}
   try{ const s54=JSON.parse(localStorage.getItem('examSupervisorV54')); if(s54&&s54.years&&s54.years[s54.currentYear]) return normalizeState(s54); }catch(e){}
   try{ const s53=JSON.parse(localStorage.getItem('examSupervisorV53')); if(s53&&s53.years&&s53.years[s53.currentYear]) return normalizeState(s53); }catch(e){}
@@ -2342,7 +2343,8 @@ function doAuto(){
   const desc='割り当てが完了し、監督表ができました。'
     +(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')
     +' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。'
-    +' 次の画面で内容を確認できます。割り当て直したい場合は、次の画面（ステップ④）で「再割当」ができます。';
+    +' 次の画面で内容を確認できます。割り当て直したい場合は、次の画面（ステップ④）で「再割当」ができます。'
+    +(function(){ const kn=eObj.teachers.filter(function(t){ return t.division==='教務'; }).length; return kn<=1?(' 待機2は分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。'):''; })();
   $('modal').classList.add('big');
   openModal('監督表が完成しました',[
     {label:'監督表を確認する', cls:'go', fn:function(){ examStep=4; render(); }}
@@ -2428,7 +2430,8 @@ $('wizBtnAuto').addEventListener('click',function(){
   st.assignments=res.assignments; st.mobilized={}; saveState();
   const counts=computeCounts(eObj, st.assignments);
   const w=computeWarnings(eObj, st.assignments, cfgOf(y));
-  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>';
+  const kn=eObj.teachers.filter(function(t){ return t.division==='教務'; }).length;
+  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>'+(kn<=1?'<p style="color:#b00020">待機2は「教員一覧」で分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。教務部の教員が複数いる場合は、全員を「教務」に登録してください（登録は教員一覧で直し、最後に「更新」を押してください）。</p>':'');
   setWizStage('assign');
 });
 $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; const y=curYear(), exam=curExam(); if(!exam) return; const stc=examStateOf(y,exam.id); stc.assignments={}; stc.mobilized={}; saveState(); render(); });
