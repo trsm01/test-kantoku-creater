@@ -288,6 +288,13 @@ input[type=file]{font-size:13px}
   </section>
   <section id="view-totals" class="view" style="display:none">
     <h3>累計確認</h3>
+    <div class="controls noprint">
+      <button id="btnTplTotals">累計ひな型をダウンロード</button>
+      <span class="small">累計Excel読込：</span>
+      <input type="file" id="totalsFile" accept=".xlsx,.xls">
+      <span id="totalsMsg" class="small"></span>
+    </div>
+    <p class="small">年度の途中から使い始めるときは、累計ひな型に「その時点までの監督回数の合計」を書いて読み込むと、累計だけを引き継げます（他の設定・割当・確定には影響しません）。</p>
     <div id="totalsArea"></div>
   </section>
   <div id="printArea"></div>
@@ -1243,6 +1250,43 @@ function parsePlanTemplateV2(rows,yearNum){
     }) };
   }).filter(function(e){ return e.slots.length>0; });
 }
+function buildTotalsTemplateAOA(y){
+  const aoa=[[TPL_MARK,'totals','v1'],['氏名','累計']];
+  teacherGroupInfo(y.teachers).order.forEach(function(ti){ const t=y.teachers[ti]; aoa.push([t.name, t.total||0]); });
+  return aoa;
+}
+function parseTotalsTemplate(rows){
+  const out=[];
+  for(let r=2;r<rows.length;r++){ const row=rows[r]||[]; const name=tplCell(row[0]); if(!name) continue; out.push({name:name, value:(row.length>1?row[1]:null)}); }
+  return out;
+}
+function teacherNameKey(n){ return fw2hw(String(n||'')).replace(/\s+/g,''); }
+function applyTotalsImport(list){
+  const y=curYear();
+  const idx={}; y.teachers.forEach(function(t,i){ const k=teacherNameKey(t.name); if(idx[k]===undefined) idx[k]=i; });
+  const updates=[], unknown=[], invalid=[];
+  list.forEach(function(r){
+    const ti=idx[teacherNameKey(r.name)];
+    if(ti===undefined){ unknown.push(r.name); return; }
+    if(r.value==null||String(r.value).trim()==='') return;
+    const n=Number(fw2hw(String(r.value)).trim());
+    if(!isFinite(n)||n<0||Math.floor(n)!==n){ invalid.push(r.name); return; }
+    updates.push({ti:ti, to:n});
+  });
+  if(!updates.length&&!unknown.length&&!invalid.length){ openModal('更新する行がありません',[{label:'OK',cls:'go',fn:function(){}}],'累計の欄がすべて空欄でした。空欄の人は今の値のままになります。'); return; }
+  let desc=updates.length+'名の累計を更新します。';
+  if(unknown.length) desc+='／教員一覧にない氏名：'+unknown.join('、');
+  if(invalid.length) desc+='／数値として読めなかった行：'+invalid.join('、');
+  desc+='。変わるのは累計の数値だけで、他の設定・割当・確定には影響しません。確定済みの考査の「前回迄」は確定時点の値のまま変わりません。';
+  openModal('累計を読み込みますか？',[
+    {label:'読み込む', cls:'go', fn:function(){
+      updates.forEach(function(u){ y.teachers[u.ti].total=u.to; });
+      saveState(); render();
+      const m=$('totalsMsg'); if(m) m.textContent='累計を取り込みました：'+updates.length+'名を更新';
+    }},
+    {label:'やめる', cls:'', fn:function(){}}
+  ],desc);
+}
 function buildTeachersTemplateAOA(y){
   const aoa=[[TPL_MARK,'teachers','v1'],['氏名','学年','分掌','教科','累計（前回迄）']];
   (y.teachers||[]).forEach(function(t){ aoa.push([t.name,t.gradeRole||'',t.division||'',t.subject||'',t.total||0]); });
@@ -1404,6 +1448,13 @@ const TPL_TRACK_LABELS=['1年','2年','3年（文）','3年（理）','3年（�
 function tplColLetter(n){ let s=''; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
 function tplValidations(type, aoa){
   if(type==='teachers') return [ {range:'B3:B202', values:GRADE_ROLES.slice()}, {range:'C3:C202', values:DIVISIONS.slice()}, {range:'D3:D202', values:TEACHER_SUBJECTS.slice()} ];
+  if(type==='totals') return [
+    ['記入例です。このシートは読み込まれません。本番の記入は「累計」シートにしてください。'],
+    ['氏名','累計'],
+    ['山田　太郎',12],
+    ['佐藤　花子',8],
+    ['※氏名は変えないでください。空欄にした人は、今の値のまま変わりません。']
+  ];
   if(type==='subjects') return [ {range:'B3:B302', values:TPL_TRACK_LABELS.slice()} ];
   if(type==='plan') return [ {range:'D3:D502', values:TPL_TRACK_LABELS.slice()} ];
   if(type==='sheet'){
@@ -1477,7 +1528,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV66';
+const LS_KEY='examSupervisorV67';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1486,6 +1537,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s66=JSON.parse(localStorage.getItem('examSupervisorV66')); if(s66&&s66.years&&s66.years[s66.currentYear]) return normalizeState(s66); }catch(e){}
   try{ const s65=JSON.parse(localStorage.getItem('examSupervisorV65')); if(s65&&s65.years&&s65.years[s65.currentYear]) return normalizeState(s65); }catch(e){}
   try{ const s64=JSON.parse(localStorage.getItem('examSupervisorV64')); if(s64&&s64.years&&s64.years[s64.currentYear]) return normalizeState(s64); }catch(e){}
   try{ const s63=JSON.parse(localStorage.getItem('examSupervisorV63')); if(s63&&s63.years&&s63.years[s63.currentYear]) return normalizeState(s63); }catch(e){}
@@ -2851,6 +2903,22 @@ $('btnTplSheet').addEventListener('click',function(){
 $('btnTplSettings').addEventListener('click',function(){
   downloadTemplate('設定ひな型_'+state.currentYear+'年度.xlsx','設定',buildSettingsTemplateAOA(curYear()),
     ['教室・試験時間のひな型です。今の登録内容が入っています。','「教室」の行は1行＝1教室で、2列目に「1年」か「2年」、3列目に教室名を書いてください。','「試験時間」の行は、2列目に「1時間目」〜「4時間目」、3列目に「9:00〜9:50」の形で書いてください。','記入例は「記入例」シートにあります。','記入したら、教室・時間の画面でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'settings');
+});
+$('btnTplTotals').addEventListener('click',function(){
+  downloadTemplate('累計ひな型_'+state.currentYear+'年度.xlsx','累計',buildTotalsTemplateAOA(curYear()),
+    ['累計だけを取り込むためのひな型です。今の登録内容と累計が入っています。','年度の途中からこのアプリを使い始めるときに、これまでの考査監督回数の累計を入れて引き継ぐためのものです。','氏名は変えないでください。累計の欄に、その時点までの監督回数の合計を数字で書いてください。','空欄にした人は、今の値のまま変わりません。','取り込まれるのは累計の数値だけです。教員一覧の他の項目・各考査の割当・確定には影響しません。','アプリで確定した考査の分は自動で加算されるので、読み込む累計には含めないでください。','記入例は「記入例」シートにあります。','記入したら、累計確認の画面でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'totals');
+});
+$('totalsFile').addEventListener('change',function(){
+  const f=this.files[0]; if(!f) return;
+  const msg=$('totalsMsg');
+  readWorkbookRows(f,'累計',function(rows,err){
+    if(err){ msg.textContent=err; return; }
+    if(tplType(rows)!=='totals'){ msg.textContent='累計のひな型ファイルではありません。「累計ひな型をダウンロード」から入手したファイルを使ってください。'; return; }
+    const list=parseTotalsTemplate(rows);
+    if(!list.length){ msg.textContent='ひな型から読み取れませんでした（氏名を確認してください）。'; return; }
+    applyTotalsImport(list);
+  });
+  this.value='';
 });
 $('settingsFile').addEventListener('change',function(){
   const f=this.files[0]; if(!f) return;
