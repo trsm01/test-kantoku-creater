@@ -494,7 +494,7 @@ const DEFAULT_MASTER=[
  {pattern:'論理表現II',rooms:['3-1','3-2','3-3','3-4'],row:'any'},
  {pattern:'政治経済',rooms:['3-1','3-2','3-3','3-4'],row:'any'}
 ];
-function splitSubjects(s){ if(!s) return []; return String(s).split(/[\n・／\/、,，]/).map(function(x){return x.trim();}).filter(Boolean); }
+function splitSubjects(s){ if(!s) return []; return String(s).replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){return x.replace(/\u0001/g,'・').trim();}).filter(Boolean); }
 function isRegularLabel(s){ return /^[月火水木金土日][①②③④⑤⑥]/.test(String(s||'')); }
 function isJugyoToken(t){ return /^[月火水木金土日][①②③④⑤⑥]$/.test(String(t||'')); }
 function fw2hw(s){ return String(s==null?'':s).replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }).replace(/（/g,'(').replace(/）/g,')').replace(/－/g,'-').replace(/：/g,':').replace(/／/g,'/').replace(/・/g,',').replace(/〜/g,'~').replace(/～/g,'~').replace(/Ⅰ/g,'I').replace(/Ⅱ/g,'II').replace(/Ⅲ/g,'III').replace(/Ⅳ/g,'IV').replace(/Ⅴ/g,'V'); }
@@ -787,7 +787,7 @@ function sortExamList(exams){ if(exams&&exams.length>1) exams.sort(function(a,b)
 const GRADE_ROLES=['1-1','1-2','1-3','1-4','1-5','1学年副担任','1学年主任','2-1','2-2','2-3','2-4','2-5','2学年副担任','2学年主任','3-1','3-2','3-3','3-4','3-5','3学年副担任','3学年主任','教務主任','生徒指導主任','進路指導主事','総務主任','学年外'];
 const DIVISIONS=['教務','進路','生徒指導','総務'];
 const TEACHER_SUBJECTS=['国語','地歴公民','数学','理科','英語','保健体育','芸術','家庭','情報','その他'];
-const SUBJECT_ABBR={'現代の国語':'現国','言語文化':'言文','論理国語':'論国','文学国語':'文国','古典探究':'古探','地理総合':'地総','地理探究':'地探','歴史総合':'歴総','日本史探究':'日探','世界史探究':'世探','政治経済':'政経','物理基礎':'物基','化学基礎':'化基','生物基礎':'生基','地学基礎':'地基','家庭基礎':'家基','家庭総合':'家総','保育基礎':'保基','実用英語':'実英','総合古典':'総古','フードデザイン':'フード','保健体育':'保体','総合的な探究の時間':'総探','英語コミュニケーション':'英コミュ','数学IA':'数IA','数学II':'数II','数学IIIC':'数IIIC','数学B':'数B','英語CI':'英CI','英語CII':'英CII','英語CIII':'英CIII'};
+const SUBJECT_ABBR={'現国・言文':'現国・言文','現代の国語':'現国','言語文化':'言文','論理国語':'論国','文学国語':'文国','古典探究':'古探','地理総合':'地総','地理探究':'地探','歴史総合':'歴総','日本史探究':'日探','世界史探究':'世探','政治経済':'政経','物理基礎':'物基','化学基礎':'化基','生物基礎':'生基','地学基礎':'地基','家庭基礎':'家基','家庭総合':'家総','保育基礎':'保基','実用英語':'実英','総合古典':'総古','フードデザイン':'フード','保健体育':'保体','総合的な探究の時間':'総探','英語コミュニケーション':'英コミュ','数学IA':'数IA','数学II':'数II','数学IIIC':'数IIIC','数学B':'数B','英語CI':'英CI','英語CII':'英CII','英語CIII':'英CIII'};
 function abbrSubject(name){
   if(!name) return name;
   let n=String(name).trim();
@@ -917,7 +917,23 @@ function normalizeYearText(y){
   (y.master||[]).forEach(function(m){ if(m){ m.pattern=fw2hw(m.pattern); if(Array.isArray(m.rooms)) m.rooms=m.rooms.map(function(r){ return fw2hw(r); }); } });
   if(y.settings){ ['g1rooms','g2rooms','g3rooms','extraRooms'].forEach(function(k){ if(Array.isArray(y.settings[k])) y.settings[k]=y.settings[k].map(function(r){ return fw2hw(r); }); }); ['times','timesG3'].forEach(function(k){ const t=y.settings[k]; if(t) ['p1','p2','p3','p4'].forEach(function(pp){ if(t[pp]) t[pp]=fw2hw(t[pp]); }); }); }
 }
-function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ ensureDefaultExams(y); if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); normalizeYearText(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
+const KOKUGO_MERGED='現国・言文';
+const KOKUGO_SRC={'現代の国語':1,'言語文化':1,'現国':1,'言文':1};
+function migrateExamNames(y){
+  const MAP={'3学期 学年末考査(3年)':'3年 学年末考査','3学期 学年末考査(1,2年)':'1,2年 学年末考査'};
+  (y.exams||[]).forEach(function(e){ const k=fw2hw(e.name||''); if(MAP[k]){ e.name=MAP[k]; e.timeStyle=defaultTimeStyle(e.name); } });
+}
+function mergeKokugo(y){
+  (y.exams||[]).forEach(function(exam){ (exam.slots||[]).forEach(function(sl){ if(!sl.subjects) return;
+    ['g1','g2','g3b','g3r'].forEach(function(f){ const v=sl.subjects[f]; if(!v) return;
+      const toks=splitSubjects(v).map(function(t){ return KOKUGO_SRC[t]?KOKUGO_MERGED:t; });
+      const ded=[]; toks.forEach(function(t){ if(ded.indexOf(t)<0) ded.push(t); });
+      sl.subjects[f]=ded.length?ded.join('\n'):null;
+    });
+  }); });
+  if(y.subjects){ let seen=false; y.subjects=y.subjects.filter(function(en){ if(KOKUGO_SRC[en.name]){ if(seen) return false; seen=true; en.name=KOKUGO_MERGED; } return true; }); }
+}
+function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ ensureDefaultExams(y); if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); normalizeYearText(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); migrateExamNames(y); mergeKokugo(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
 function buildInitialYear(initialExams){
   const first=initialExams[0];
   const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}; });
@@ -929,7 +945,7 @@ function buildInitialYear(initialExams){
   yr.subjects=buildSubjectsRegistry(yr);
   return yr;
 }
-const DEFAULT_EXAM_NAMES=['1学期 中間考査','1学期 期末考査','2学期 中間考査','2学期 期末考査','3学期 学年末考査(3年)','3学期 学年末考査(1,2年)'];
+const DEFAULT_EXAM_NAMES=['1学期 中間考査','1学期 期末考査','2学期 中間考査','2学期 期末考査','3年 学年末考査','1,2年 学年末考査'];
 function defaultExamsList(){
   return DEFAULT_EXAM_NAMES.map(function(nm,i){ return { id:'defexam-'+i+'-'+Date.now()+'-'+Math.floor(Math.random()*100000), name:nm, slots:[], timeStyle:defaultTimeStyle(nm) }; });
 }
@@ -1578,7 +1594,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV82';
+const LS_KEY='examSupervisorV83';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1587,6 +1603,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s82=JSON.parse(localStorage.getItem('examSupervisorV82')); if(s82&&s82.years&&s82.years[s82.currentYear]) return normalizeState(s82); }catch(e){}
   try{ const s81=JSON.parse(localStorage.getItem('examSupervisorV81')); if(s81&&s81.years&&s81.years[s81.currentYear]) return normalizeState(s81); }catch(e){}
   try{ const s80=JSON.parse(localStorage.getItem('examSupervisorV80')); if(s80&&s80.years&&s80.years[s80.currentYear]) return normalizeState(s80); }catch(e){}
   try{ const s79=JSON.parse(localStorage.getItem('examSupervisorV79')); if(s79&&s79.years&&s79.years[s79.currentYear]) return normalizeState(s79); }catch(e){}
@@ -2223,7 +2240,7 @@ function resetExamWork(y,exam){
   st.prefill={}; st.assignments={}; st.mobilized={};
 }
 function subjInputVal(v){ return (v||'').replace(/\n/g,' / '); }
-function subjParseVal(v){ const parts=String(v||'').split(/[\n・／\/、,，]/).map(function(x){ return x.trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
+function subjParseVal(v){ const parts=String(v||'').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){ return x.replace(/\u0001/g,'・').trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
 function subjOptionsFor(y,f){
   const tracks=f==='g1'?['1年']:f==='g2'?['2年']:f==='g3b'?['3年文','3年共通']:['3年理','3年共通'];
   return (y.subjects||[]).filter(function(en){ return tracks.indexOf(en.track)>=0; }).map(function(en){ return en.name; });
@@ -2387,16 +2404,16 @@ function renderPlan(){
   pruneEmptySlots(y); prefillJugyoForG3Final(y);
   y.exams.filter(function(e){ return e.id===planExamId; }).forEach(function(exam){
     const st=examStateOf(y,exam.id);
-    h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
+    h+='<div class="slotblock"><h3><span class="exam-name-txt">'+esc(exam.name)+'</span> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span></h3>';
     const noG3=isG12FinalExam(exam);
     const groups=[]; exam.slots.forEach(function(sl,si){ const lg=groups[groups.length-1]; if(lg&&exam.slots[lg.start].date===sl.date&&si===lg.start+lg.count) lg.count++; else groups.push({start:si,count:1}); });
     const grpOf=[], grpFirst={}, grpLast={};
     groups.forEach(function(g,gi){ for(let j=0;j<g.count;j++) grpOf[g.start+j]=gi; grpFirst[g.start]=true; grpLast[g.start+g.count-1]=true; });
     function gcls(si){ return 'dg'+(grpOf[si]%4)+(grpFirst[si]?' dgl':'')+(grpLast[si]?' dgr':''); }
     h+='<div class="scroll"><table class="plan-grid"><tr><th class="rowlab"></th>';
-    groups.forEach(function(g,gi){ const sl=exam.slots[g.start]; h+='<th colspan="'+g.count+'" class="dg'+(gi%4)+' dgl dgr"><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+g.start+'" data-f="date" value="'+esc(sl.date||'')+'" size="11"></th>'; });
+    groups.forEach(function(g,gi){ const sl=exam.slots[g.start]; h+='<th colspan="'+g.count+'" class="dg'+(gi%4)+' dgl dgr">'+esc(sl.date||'')+'</th>'; });
     h+='</tr><tr><th class="rowlab">時限</th>';
-    exam.slots.forEach(function(sl,si){ h+='<td class="'+gcls(si)+'" style="text-align:center"><input type="number" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="period" value="'+sl.period+'" style="width:46px"></td>'; });
+    exam.slots.forEach(function(sl,si){ h+='<td class="'+gcls(si)+'" style="text-align:center">'+sl.period+'</td>'; });
     h+='</tr>';
     const trackRows=[['g1','1年'],['g2','2年']]; if(!noG3){ trackRows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
     trackRows.forEach(function(tr2){
@@ -2410,9 +2427,6 @@ function renderPlan(){
   });
   if(!y.exams.length) h='<p class="small">考査がありません。下から追加するか、年間計画Excelを取り込んでください。</p>';
   area.innerHTML=h;
-  area.querySelectorAll('.exam-name').forEach(function(inp){
-    inp.addEventListener('change',function(){ markPlanDirty(); });
-  });
   area.querySelectorAll('.slot-in').forEach(function(inp){
     inp.addEventListener('change',function(){ markPlanDirty(); });
   });
@@ -2450,19 +2464,6 @@ function renderPlan(){
         if(Object.keys(nm).length) np[ti]=nm;
       });
       st.prefill=np; st.assignments={}; st.mobilized={}; saveState(); render();
-    });
-  });
-  area.querySelectorAll('.exam-del').forEach(function(b){
-    b.addEventListener('click',function(){
-      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
-      const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
-      if(!confirm('考査「'+ex.name+'」を削除しますか？')) return;
-      const st=examStateOf(y,ex.id);
-      if(st.confirmed) unconfirmExam(y,ex.id);
-      y.exams=y.exams.filter(function(e){ return e.id!==ex.id; });
-      delete y.examStates[ex.id];
-      if(state.currentExamId===ex.id) state.currentExamId=y.exams.length?y.exams[0].id:null;
-      saveState(); render();
     });
   });
 }
@@ -3082,9 +3083,6 @@ $('btnUpdateSettings').addEventListener('click',function(){
 });
 $('btnUpdatePlan').addEventListener('click',function(){
   const y=curYear(); const area=$('planArea');
-  area.querySelectorAll('.exam-name').forEach(function(inp){
-    const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(ex) ex.name=fw2hw(inp.value);
-  });
   area.querySelectorAll('.slot-in').forEach(function(inp){
     const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
     const s=ex.slots[parseInt(inp.dataset.si,10)]; if(!s) return;
