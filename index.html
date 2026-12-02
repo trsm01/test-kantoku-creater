@@ -185,6 +185,7 @@ input[type=file]{font-size:13px}
   #printArea{display:block!important}
   #printClassArea{display:block!important;page-break-before:always}
 }
+.tot-in{width:5em;text-align:center}
 </style>
 </head>
 <body>
@@ -289,6 +290,9 @@ input[type=file]{font-size:13px}
   <section id="view-totals" class="view" style="display:none">
     <h3>累計確認</h3>
     <div class="controls noprint">
+      <button id="btnEditTotals">累計を直接入力</button>
+      <button id="btnUpdateTotals" class="primary" style="display:none">更新</button>
+      <button id="btnCancelTotalsEdit" style="display:none">やめる</button>
       <button id="btnTplTotals">累計ひな型をダウンロード</button>
       <span class="small">累計Excel読込：</span>
       <input type="file" id="totalsFile" accept=".xlsx,.xls">
@@ -1528,7 +1532,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV67';
+const LS_KEY='examSupervisorV69';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1537,6 +1541,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s68=JSON.parse(localStorage.getItem('examSupervisorV68')); if(s68&&s68.years&&s68.years[s68.currentYear]) return normalizeState(s68); }catch(e){}
+  try{ const s67=JSON.parse(localStorage.getItem('examSupervisorV67')); if(s67&&s67.years&&s67.years[s67.currentYear]) return normalizeState(s67); }catch(e){}
   try{ const s66=JSON.parse(localStorage.getItem('examSupervisorV66')); if(s66&&s66.years&&s66.years[s66.currentYear]) return normalizeState(s66); }catch(e){}
   try{ const s65=JSON.parse(localStorage.getItem('examSupervisorV65')); if(s65&&s65.years&&s65.years[s65.currentYear]) return normalizeState(s65); }catch(e){}
   try{ const s64=JSON.parse(localStorage.getItem('examSupervisorV64')); if(s64&&s64.years&&s64.years[s64.currentYear]) return normalizeState(s64); }catch(e){}
@@ -1986,8 +1992,8 @@ let startPickPending=false;
 window.addEventListener('focus',function(){ if(startPickPending){ startPickPending=false; setTimeout(function(){ if(!yearChosen&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartChoiceModal(); },400); } });
 function openStartChoiceModal(){
   openModal('作業の始め方を選んでください',[
-    {label:'バックアップを読み込む', cls:'go', fn:function(){ startPickPending=true; $('backupFile').click(); }},
-    {label:'読み込ませずに作業する', cls:'', fn:function(){}}
+    {label:'読み込ませずに作業する（1学期中間考査の作成・システム的作業）', cls:'', fn:function(){}},
+    {label:'バックアップを読み込む（それ以外の考査の作成）', cls:'go', fn:function(){ startPickPending=true; $('backupFile').click(); }}
   ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
 }
 function openForcedBackupModal(title,desc,allowLoad){
@@ -2026,15 +2032,36 @@ function applyBackup(payload){
     {label:'やめる', cls:'', fn:function(){ if(!yearChosen) openStartChoiceModal(); }}
   ],desc);
 }
+let totalsEdit=false;
 function renderTotals(){
   const y=curYear(), info=teacherGroupInfo(y.teachers);
+  const eb=$('btnEditTotals'), ub=$('btnUpdateTotals'), cb=$('btnCancelTotalsEdit');
+  if(eb) eb.style.display=totalsEdit?'none':'';
+  if(ub) ub.style.display=totalsEdit?'':'none';
+  if(cb) cb.style.display=totalsEdit?'':'none';
   let h='<div class="scroll"><table><tr><th>教員名</th><th>学年</th><th>分掌</th><th>教科</th><th>年度累計</th></tr>';
   info.order.forEach(function(ti){
     const t=y.teachers[ti]; const gc=(info.firstInGroup[ti]?' gT':'')+(info.lastInGroup[ti]?' gB':'')+(info.groupOf[ti]%2===1?' gt':'');
-    h+='<tr><td class="name'+gc+'">'+esc(t.name)+'</td><td class="'+gc+'">'+esc(t.grade||'')+'</td><td class="'+gc+'">'+esc(t.division||'')+'</td><td class="'+gc+'">'+esc(t.subject||'')+'</td><td class="'+gc+'">'+(t.total||0)+'</td></tr>';
+    const val=totalsEdit?'<input type="text" inputmode="numeric" class="tot-in" data-ti="'+ti+'" value="'+(t.total||0)+'">':(t.total||0);
+    h+='<tr><td class="name'+gc+'">'+esc(t.name)+'</td><td class="'+gc+'">'+esc(t.grade||'')+'</td><td class="'+gc+'">'+esc(t.division||'')+'</td><td class="'+gc+'">'+esc(t.subject||'')+'</td><td class="'+gc+'">'+val+'</td></tr>';
   });
-  h+='</table></div><p class="small">確定した考査の分（監督・臨時・出張・考係・待機2）だけが加算されています。</p>';
+  h+='</table></div>'+(totalsEdit?'<p class="small">Excelで数値の列をコピーして、貼り付けたい最初のマスに貼り付けると、下の行にも順に入ります。空欄にした人は今の値のままです。最後に「更新」を押してください。</p>':'<p class="small">確定した考査の分（監督・臨時・出張・考係・待機2）だけが加算されています。</p>');
   $('totalsArea').innerHTML=h;
+}
+function applyTotalsEdit(){
+  const y=curYear(); const inputs=[].slice.call(document.querySelectorAll('.tot-in'));
+  const bad=[], updates=[];
+  inputs.forEach(function(inp){
+    const ti=parseInt(inp.getAttribute('data-ti'),10); const raw=String(inp.value||'').trim();
+    if(raw==='') return;
+    const n=Number(fw2hw(raw));
+    if(!isFinite(n)||n<0||Math.floor(n)!==n){ bad.push(y.teachers[ti].name); return; }
+    updates.push({ti:ti,to:n});
+  });
+  if(bad.length){ alert('数値として読めない行があります：'+bad.join('、')); return; }
+  updates.forEach(function(u){ y.teachers[u.ti].total=u.to; });
+  totalsEdit=false; saveState(); render();
+  openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]);
 }
 function clearSettingsDirty(){ planDirty=false; planDirtyYear=null; roomsDirty=false; roomsDirtyYear=null; teachersDirty=false; teachersDirtyYear=null; settingsDirty=false; settingsDirtyYear=null; }
 let postExamId=null;
@@ -2654,7 +2681,7 @@ document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('
 $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(wizOpen){ setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); return; } if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
 $('wizSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); } });
 $('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; postExamId=null; currentView='post'; render(); });
-$('cardTotals').addEventListener('click',function(){ currentView='totals'; render(); });
+$('cardTotals').addEventListener('click',function(){ totalsEdit=false; currentView='totals'; render(); });
 $('btnBackupSave').addEventListener('click',exportBackup);
 $('btnBackupSave2').addEventListener('click',exportBackup);
 $('btnBackupLoad').addEventListener('click',function(){ $('backupFile').click(); });
@@ -2903,6 +2930,27 @@ $('btnTplSheet').addEventListener('click',function(){
 $('btnTplSettings').addEventListener('click',function(){
   downloadTemplate('設定ひな型_'+state.currentYear+'年度.xlsx','設定',buildSettingsTemplateAOA(curYear()),
     ['教室・試験時間のひな型です。今の登録内容が入っています。','「教室」の行は1行＝1教室で、2列目に「1年」か「2年」、3列目に教室名を書いてください。','「試験時間」の行は、2列目に「1時間目」〜「4時間目」、3列目に「9:00〜9:50」の形で書いてください。','記入例は「記入例」シートにあります。','記入したら、教室・時間の画面でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'settings');
+});
+$('btnEditTotals').addEventListener('click',function(){ totalsEdit=true; render(); });
+$('btnCancelTotalsEdit').addEventListener('click',function(){ totalsEdit=false; render(); });
+$('btnUpdateTotals').addEventListener('click',applyTotalsEdit);
+$('totalsArea').addEventListener('paste',function(e){
+  const inp=e.target;
+  if(!inp||!inp.classList||!inp.classList.contains('tot-in')) return;
+  const cd=e.clipboardData||window.clipboardData; if(!cd) return;
+  const text=cd.getData('text'); if(!text) return;
+  let lines=String(text).split(/\r\n|\r|\n/);
+  if(lines.length&&lines[lines.length-1]==='') lines.pop();
+  if(lines.length<=1&&!/\t/.test(text)) return;
+  e.preventDefault();
+  const inputs=[].slice.call(document.querySelectorAll('.tot-in'));
+  const start=inputs.indexOf(inp); if(start<0) return;
+  lines.forEach(function(line,i){
+    const target=inputs[start+i]; if(!target) return;
+    const cells=line.split('\t'); const v=fw2hw(cells[cells.length-1].trim());
+    if(v===''||isNaN(Number(v))) return;
+    target.value=v;
+  });
 });
 $('btnTplTotals').addEventListener('click',function(){
   downloadTemplate('累計ひな型_'+state.currentYear+'年度.xlsx','累計',buildTotalsTemplateAOA(curYear()),
