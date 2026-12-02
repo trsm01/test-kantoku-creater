@@ -1535,7 +1535,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV70';
+const LS_KEY='examSupervisorV71';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1544,6 +1544,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s70=JSON.parse(localStorage.getItem('examSupervisorV70')); if(s70&&s70.years&&s70.years[s70.currentYear]) return normalizeState(s70); }catch(e){}
   try{ const s69=JSON.parse(localStorage.getItem('examSupervisorV69')); if(s69&&s69.years&&s69.years[s69.currentYear]) return normalizeState(s69); }catch(e){}
   try{ const s68=JSON.parse(localStorage.getItem('examSupervisorV68')); if(s68&&s68.years&&s68.years[s68.currentYear]) return normalizeState(s68); }catch(e){}
   try{ const s67=JSON.parse(localStorage.getItem('examSupervisorV67')); if(s67&&s67.years&&s67.years[s67.currentYear]) return normalizeState(s67); }catch(e){}
@@ -1993,11 +1994,11 @@ function needsBackup(){ if(backupMark===null) return true; try{ return JSON.stri
 function markBackedUp(){ try{ backupMark=JSON.stringify(state); localStorage.setItem('examSupervisorBackupMark',backupMark); }catch(e){} refreshBackupWarn(); }
 function refreshBackupWarn(){ const el=$('backupWarn'); if(el) el.style.display=(currentView==='home'&&needsBackup())?'':'none'; }
 let startPickPending=false;
-window.addEventListener('focus',function(){ if(startPickPending){ startPickPending=false; setTimeout(function(){ if(!yearChosen&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartChoiceModal(); },400); } });
+window.addEventListener('focus',function(){ if(startPickPending){ setTimeout(function(){ if(startPickPending&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartChoiceModal(); },400); } });
 function openStartChoiceModal(){
   $('modal').classList.add('startchoice');
   openModal('作業の始め方を選んでください',[
-    {label:'読み込ませずに作業する（1学期中間考査の作成・システム的作業）', cls:'', fn:function(){}},
+    {label:'読み込ませずに作業する（1学期中間考査の作成・システム的作業）', cls:'', fn:function(){ startPickPending=false; }},
     {label:'バックアップを読み込む（それ以外の考査の作成）', cls:'', fn:function(){ startPickPending=true; $('backupFile').click(); }}
   ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
 }
@@ -2018,7 +2019,7 @@ function exportBackup(){
   markBackedUp();
 }
 function applyBackup(payload){
-  if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); if(!yearChosen) openStartChoiceModal(); return; }
+  if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartChoiceModal(); return; }
   const years=Object.keys(payload.state.years);
   const cy=payload.state.currentYear||years[0];
   const y=payload.state.years[cy]||{teachers:[],exams:[]};
@@ -2027,6 +2028,7 @@ function applyBackup(payload){
   const desc='保存日時：'+(when?when.toLocaleString('ja-JP'):'不明')+'／対象年度：'+years.join('・')+'／'+cy+'年度の教員：'+(y.teachers||[]).length+'名／確定済みの考査：'+(confNames.length?confNames.join('、'):'なし')+'。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。';
   openModal('バックアップを読み込みますか？',[
     {label:'読み込む', cls:'go', fn:function(){
+      startPickPending=false;
       const keepYear=state.currentYear;
       state=normalizeState(payload.state);
       if(keepYear&&state.years[keepYear]&&state.currentYear!==keepYear){ state.currentYear=keepYear; const ky=state.years[keepYear]; state.currentExamId=ky.exams.length?ky.exams[0].id:null; }
@@ -2034,7 +2036,7 @@ function applyBackup(payload){
       saveState(); markBackedUp(); render();
       openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){ if(!yearChosen) openYearModal(); }}]);
     }},
-    {label:'やめる', cls:'', fn:function(){ if(!yearChosen) openStartChoiceModal(); }}
+    {label:'やめる', cls:'', fn:function(){ if(startPickPending) openStartChoiceModal(); }}
   ],desc);
 }
 let totalsEdit=false;
@@ -2691,11 +2693,10 @@ $('btnBackupSave').addEventListener('click',exportBackup);
 $('btnBackupSave2').addEventListener('click',exportBackup);
 $('btnBackupLoad').addEventListener('click',function(){ $('backupFile').click(); });
 $('backupFile').addEventListener('change',function(){
-  startPickPending=false;
   const f=this.files&&this.files[0]; this.value='';
   if(!f) return;
   const r=new FileReader();
-  r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); } };
+  r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartChoiceModal(); } };
   r.readAsText(f);
 });
 $('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; render(); });
