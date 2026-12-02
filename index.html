@@ -320,6 +320,7 @@ input[type=file]{font-size:13px}
       <span id="planMsg" class="small"></span>
     </div>
     <div id="planImportPanel"></div>
+    <p class="noprint"><span class="small">時間割を作成する考査：</span><select id="planExamSel" style="font-size:16px;padding:4px"></select></p>
     <div id="planArea"></div>
     <p class="noprint"><button id="btnUpdatePlan" class="upd">更新</button> <span id="updPlanMsg" class="small"></span></p>
   </section>
@@ -888,7 +889,7 @@ function fixMasterSeed(y){
     if(m&&m.pattern==='総合古典'&&m.row==='any'&&Array.isArray(m.rooms)&&m.rooms.join(',')==='3-1,3-2,3-3,3-4'){ m.rooms=['3-2','3-3','3-4']; m.row='b'; }
   });
 }
-function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
+function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ ensureDefaultExams(y); if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
 function buildInitialYear(initialExams){
   const first=initialExams[0];
   const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}; });
@@ -900,11 +901,23 @@ function buildInitialYear(initialExams){
   yr.subjects=buildSubjectsRegistry(yr);
   return yr;
 }
+const DEFAULT_EXAM_NAMES=['１学期 中間考査','１学期 期末考査','2学期 中間考査','２学期 期末考査','３学期 学年末考査（３年）','３学期 学年末考査（１・２年）'];
+function defaultExamsList(){
+  return DEFAULT_EXAM_NAMES.map(function(nm,i){ return { id:'defexam-'+i+'-'+Date.now()+'-'+Math.floor(Math.random()*100000), name:nm, slots:[], timeStyle:defaultTimeStyle(nm) }; });
+}
+function ensureDefaultExams(y){
+  if(!y||!Array.isArray(y.exams)||y.exams.length>0) return;
+  y.exams=defaultExamsList();
+  if(!y.examStates) y.examStates={};
+  y.exams.forEach(function(e){ if(!y.examStates[e.id]) y.examStates[e.id]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{}}; });
+}
 function createYearFrom(src){
   src=src||{};
+  const yr0={ exams:defaultExamsList(), examStates:{} };
+  yr0.exams.forEach(function(e){ yr0.examStates[e.id]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{}}; });
   return {
     teachers:[],
-    exams:[], examStates:{},
+    exams:yr0.exams, examStates:yr0.examStates,
     master:deepCopy(src.master||DEFAULT_MASTER),
     subjects:deepCopy(src.subjects||[]),
     settings:deepCopy(src.settings||DEFAULT_SETTINGS)
@@ -1536,7 +1549,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV74';
+const LS_KEY='examSupervisorV75';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1545,6 +1558,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s74=JSON.parse(localStorage.getItem('examSupervisorV74')); if(s74&&s74.years&&s74.years[s74.currentYear]) return normalizeState(s74); }catch(e){}
   try{ const s73=JSON.parse(localStorage.getItem('examSupervisorV73')); if(s73&&s73.years&&s73.years[s73.currentYear]) return normalizeState(s73); }catch(e){}
   try{ const s72=JSON.parse(localStorage.getItem('examSupervisorV72')); if(s72&&s72.years&&s72.years[s72.currentYear]) return normalizeState(s72); }catch(e){}
   try{ const s71=JSON.parse(localStorage.getItem('examSupervisorV71')); if(s71&&s71.years&&s71.years[s71.currentYear]) return normalizeState(s71); }catch(e){}
@@ -1626,6 +1640,7 @@ let yearChosen=false;
 let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
+let planExamId=null;
 let stampMark=null;
 let teachersDirty=false, teachersDirtyYear=null, roomsDirty=false, roomsDirtyYear=null, settingsDirty=false, settingsDirtyYear=null, planDirty=false, planDirtyYear=null;
 let newRowSeq=0;
@@ -2302,9 +2317,14 @@ function openJugyoPicker(examId, si, f){
 function markPlanDirty(){ planDirty=true; planDirtyYear=state.currentYear; const m=$('updPlanMsg'); if(m) m.textContent='未更新の変更があります'; }
 function renderPlan(){
   const y=curYear(); const area=$('planArea'); let h='';
+  const selEl=$('planExamSel');
+  if(selEl){
+    if(!planExamId||!y.exams.some(function(e){ return e.id===planExamId; })) planExamId=y.exams.length?y.exams[0].id:null;
+    selEl.innerHTML=y.exams.map(function(e){ return '<option value="'+e.id+'"'+(e.id===planExamId?' selected':'')+'>'+esc(e.name)+'</option>'; }).join('');
+  }
   if(planDirty&&planDirtyYear===state.currentYear) return;
   pruneEmptySlots(y); prefillJugyoForG3Final(y);
-  y.exams.forEach(function(exam){
+  y.exams.filter(function(e){ return e.id===planExamId; }).forEach(function(exam){
     const st=examStateOf(y,exam.id);
     h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <select class="exam-tstyle" data-exam="'+exam.id+'"><option value="basic"'+(exam.timeStyle!=='g3'?' selected':'')+'>時間：基本</option><option value="g3"'+(exam.timeStyle==='g3'?' selected':'')+'>時間：3学年末</option></select> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
     const noG3=isG12FinalExam(exam);
@@ -2379,6 +2399,10 @@ function renderPlan(){
   });
 }
 $('planArea').addEventListener('paste',planPaste);
+$('planExamSel').addEventListener('change',function(){
+  if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); this.value=planExamId; return; }
+  planExamId=this.value; render();
+});
 $('teacherMasterTable').addEventListener('paste',teachersPaste);
 $('masterTable').addEventListener('paste',roomsPaste);
 // ---------- rooms master ----------
@@ -2830,7 +2854,7 @@ $('btnAddExam').addEventListener('click',function(){
   const id='exam-'+Date.now();
   y.exams.push({ id:id, name:name, slots:[] }); sortExamList(y.exams);
   y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{}};
-  state.currentExamId=id; $('newExamName').value=''; saveState(); render();
+  state.currentExamId=id; planExamId=id; $('newExamName').value=''; saveState(); render();
 });
 $('btnAddMaster').addEventListener('click',function(){
   const y=curYear(); newRowSeq++;
