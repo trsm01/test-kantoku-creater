@@ -1321,6 +1321,7 @@ function applyTotalsImport(list){
       updates.forEach(function(u){ y.teachers[u.ti].total=u.to; });
       saveState(); render();
       const m=$('totalsMsg'); if(m) m.textContent='累計を取り込みました：'+updates.length+'名を更新';
+      finishToHomeBackup('累計を取り込みました');
     }},
     {label:'やめる', cls:'', fn:function(){}}
   ],desc);
@@ -1566,7 +1567,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV78';
+const LS_KEY='examSupervisorV79';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1575,6 +1576,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s78=JSON.parse(localStorage.getItem('examSupervisorV78')); if(s78&&s78.years&&s78.years[s78.currentYear]) return normalizeState(s78); }catch(e){}
   try{ const s77=JSON.parse(localStorage.getItem('examSupervisorV77')); if(s77&&s77.years&&s77.years[s77.currentYear]) return normalizeState(s77); }catch(e){}
   try{ const s76=JSON.parse(localStorage.getItem('examSupervisorV76')); if(s76&&s76.years&&s76.years[s76.currentYear]) return normalizeState(s76); }catch(e){}
   try{ const s75=JSON.parse(localStorage.getItem('examSupervisorV75')); if(s75&&s75.years&&s75.years[s75.currentYear]) return normalizeState(s75); }catch(e){}
@@ -2060,10 +2062,14 @@ function openStartLoadModal(){
   opts.push({label:'もどる', cls:'', fn:function(){ openStartPurposeModal(); }});
   openModal('バックアップを読み込んでください',opts,'最新のバックアップファイルを選んでください。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。',true);
 }
-function openForcedBackupModal(title,desc,allowLoad){
-  const opts=[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }}];
-  if(allowLoad) opts.push({label:'バックアップを読み込んで置き換える',cls:'',fn:function(){ $('backupFile').click(); }});
-  openModal(title,opts,desc,true);
+function finishToHomeBackup(title){
+  if(!needsBackup()) return false;
+  if(typeof wizOpen!=='undefined'&&wizOpen) closeWizard(); else { currentView='home'; render(); }
+  openModal(title||'データが変更されました',[
+    {label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }},
+    {label:'今はやらない（後で取る）',fn:function(){}}
+  ],'データはこの端末のブラウザ内にだけ保存されています。別の端末で使う場合や万一に備えて、バックアップをダウンロードしてください。「後で取る」を選んでも、ホーム画面の赤い警告からいつでもダウンロードできます。');
+  return true;
 }
 window.addEventListener('beforeunload',function(e){ if(needsBackup()){ e.preventDefault(); e.returnValue=''; } });
 function exportBackup(){
@@ -2126,8 +2132,8 @@ function applyTotalsEdit(){
   });
   if(bad.length){ alert('数値として読めない行があります：'+bad.join('、')); return; }
   updates.forEach(function(u){ y.teachers[u.ti].total=u.to; });
-  totalsEdit=false; saveState(); render();
-  openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]);
+  totalsEdit=false; saveState();
+  if(!finishToHomeBackup('累計を更新しました')){ render(); openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]); }
 }
 function clearSettingsDirty(){ planDirty=false; planDirtyYear=null; roomsDirty=false; roomsDirtyYear=null; teachersDirty=false; teachersDirtyYear=null; settingsDirty=false; settingsDirtyYear=null; }
 let postExamId=null;
@@ -2196,7 +2202,7 @@ function applyPostMob(y,exam,st){
     });
   });
   saveState(); postSel=null; render();
-  if(changed) openForcedBackupModal('実動処理を行いました（'+changed+'件）','累計が変わりました。データはこの端末のブラウザ内にだけ保存されています。バックアップをダウンロードするまでこの表示は閉じられません。',false); else openModal('変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
+  if(changed) finishToHomeBackup('実動処理を行いました（'+changed+'件）'); else openModal('変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
 }
 function resetExamWork(y,exam){
   const st=examStateOf(y,exam.id); if(st.confirmed) return;
@@ -2528,8 +2534,9 @@ function applyCal(){
   Object.keys(st.prefill||{}).forEach(function(ti){ const nm={}; Object.keys(st.prefill[ti]).forEach(function(siStr){ const sl=ex.slots[parseInt(siStr,10)]; if(!sl) return; const nk=newIndex[sl.date+'|'+sl.period]; if(nk!=null) nm[String(nk)]=st.prefill[ti][siStr]; }); if(Object.keys(nm).length) np[ti]=nm; });
   ex.slots=newSlots; st.prefill=np; st.assignments={}; st.mobilized={};
   $('calModal').classList.remove('open');
-  if(calFlow){ calFlow=false; currentView='plan'; }
-  saveState(); render();
+  const wasFlow=calFlow; calFlow=false;
+  if(wasFlow){ currentView='plan'; saveState(); render(); }
+  else { saveState(); if(!finishToHomeBackup('日程を設定しました')) render(); }
 }
 $('calPrev').addEventListener('click',function(){ calM--; if(calM<1){ calM=12; calY--; } renderCal(); });
 $('calNext').addEventListener('click',function(){ calM++; if(calM>12){ calM=1; calY++; } renderCal(); });
@@ -2902,8 +2909,8 @@ $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; con
 $('btnConfirm').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
-  if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); render(); openForcedBackupModal('確定を解除しました','累計が変わりました。データはこの端末のブラウザ内にだけ保存されています。バックアップをダウンロードするまでこの表示は閉じられません。',false); } }
-  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); render(); openForcedBackupModal('確定しました','データはこの端末のブラウザ内にだけ保存されています。別の端末でも使うには、バックアップのダウンロードが必要です。ダウンロードするまでこの表示は閉じられません。',false); } }
+  if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); finishToHomeBackup('確定を解除しました'); } }
+  else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); finishToHomeBackup('確定しました'); } }
 });
 $('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){
@@ -2984,7 +2991,7 @@ $('postExamSelect').addEventListener('change',function(){ postExamId=this.value;
 $('btnPostMob').addEventListener('click',function(){ postMode='mob'; postSel=null; render(); });
 $('btnPostUnconfirm2').addEventListener('click',function(){
   const y=curYear(); const exam=y.exams.find(function(e){ return e.id===postExamId; }); if(!exam) return;
-  if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; currentView='exam'; examStep=1; render(); }
+  if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; if(!finishToHomeBackup('確定を解除しました')){ currentView='exam'; examStep=1; render(); } }
 });
 $('btnPrint').addEventListener('click',function(){ window.print(); });
 $('btnExcel').addEventListener('click',exportExcel);
@@ -3042,8 +3049,8 @@ $('btnUpdateSettings').addEventListener('click',function(){
   y.settings.times.p1=normStr($('setTimeP1').value).trim(); y.settings.times.p2=normStr($('setTimeP2').value).trim();
   y.settings.times.p3=normStr($('setTimeP3').value).trim(); y.settings.times.p4=normStr($('setTimeP4').value).trim();
   settingsDirty=false;
-  saveState(); render();
-  $('updSettingsMsg').textContent='更新しました';
+  saveState();
+  if(!finishToHomeBackup('教室・時間を更新しました')){ render(); $('updSettingsMsg').textContent='更新しました'; }
 });
 $('btnUpdatePlan').addEventListener('click',function(){
   const y=curYear(); const area=$('planArea');
@@ -3059,8 +3066,8 @@ $('btnUpdatePlan').addEventListener('click',function(){
     else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(fw2hw(inp.value)); }
   });
   planDirty=false;
-  saveState(); render();
-  $('updPlanMsg').textContent='更新しました';
+  saveState();
+  if(!finishToHomeBackup('年間計画を更新しました')){ render(); $('updPlanMsg').textContent='更新しました'; }
 });
 $('btnUpdateTeachers').addEventListener('click',function(){
   const y=curYear();
@@ -3083,8 +3090,8 @@ $('btnUpdateTeachers').addEventListener('click',function(){
   news.forEach(function(nt){ if(LEADER_DIVISION[nt.gradeRole]&&!nt.division) nt.division=LEADER_DIVISION[nt.gradeRole]; y.teachers.push(nt); });
   dels.sort(function(a,b){ return b-a; }).forEach(function(ti){ deleteTeacherRemap(y,ti); });
   teachersDirty=false;
-  saveState(); render();
-  openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]);
+  saveState();
+  if(!finishToHomeBackup('教員一覧を更新しました')){ render(); openModal('更新しました',[{label:'OK',cls:'go',fn:function(){}}]); }
 });
 $('btnUpdateRooms').addEventListener('click',function(){
   const y=curYear(); if(!y.subjects) y.subjects=[];
@@ -3108,8 +3115,8 @@ $('btnUpdateRooms').addEventListener('click',function(){
   news.forEach(function(nm){ y.subjects.push(nm); });
   dels.sort(function(a,b){ return b-a; }).forEach(function(mi){ y.subjects.splice(mi,1); });
   roomsDirty=false;
-  saveState(); render();
-  $('updRoomsMsg').textContent='更新しました';
+  saveState();
+  if(!finishToHomeBackup('科目登録を更新しました')){ render(); $('updRoomsMsg').textContent='更新しました'; }
 });
 function teacherTableAOA(y,exam,st){
   const eObj=examForAssign(y,exam), teachers=eObj.teachers;
@@ -3271,6 +3278,7 @@ $('settingsFile').addEventListener('change',function(){
     settingsDirty=false;
     saveState(); render();
     msg.textContent='設定を取り込みました';
+    finishToHomeBackup('設定を取り込みました');
   });
   this.value='';
 });
@@ -3356,6 +3364,7 @@ function applyPlanImport(exams,replace){
   pendingPlan=null; planDirty=false;
   saveState(); render();
   $('planMsg').textContent='取り込みました：'+exams.length+'件の考査';
+  finishToHomeBackup('年間計画を取り込みました');
 }
 $('planFile').addEventListener('change',function(){
   const f=this.files[0]; if(!f) return;
@@ -3417,6 +3426,7 @@ function applyTeacherListImport(list){
     teachersDirty=false;
     saveState(); render();
     $('teacherListMsg').textContent='取り込みました：教員'+list.length+'名';
+    finishToHomeBackup('教員一覧を取り込みました');
 }
 // ---------- import: subjects ----------
 let pendingSubjects=null;
@@ -3433,6 +3443,7 @@ function applySubjectImport(entries,replace){
   pendingSubjects=null; roomsDirty=false;
   saveState(); render();
   $('roomMsg').textContent='取り込みました：'+entries.length+'件の科目';
+  finishToHomeBackup('科目登録を取り込みました');
 }
 function showRoomImport(entries){
   const msg=$('roomMsg');
