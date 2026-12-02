@@ -189,6 +189,7 @@ input[type=file]{font-size:13px}
   #printClassArea{display:block!important;page-break-before:always}
 }
 .tot-in{width:5em;text-align:center}
+.subj-in{width:100%;min-width:104px;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.4;padding:3px 4px;border:1px solid #b9cfe2;border-radius:4px;resize:vertical;background:#fff}.subj-in:focus{outline:2px solid #2e75b6;outline-offset:-1px}td.subjcell{padding:2px}.plan-grid th.rowlab{white-space:nowrap;background:#dbe7f3}
 </style>
 </head>
 <body>
@@ -442,7 +443,7 @@ function jugyoTokenForSlot(slot){ const m=String((slot&&slot.date)||'').match(/[
 function slotHasExam(sl){ const sub=(sl&&sl.subjects)||{}; return ['g1','g2','g3b','g3r'].some(function(f){ const v=sub[f]; if(v==null||String(v).trim()==='') return false; return splitSubjects(v).some(function(t){ return !isJugyoToken(t); }); }); }
 function stHas(o){ if(!o) return false; return Object.keys(o).some(function(k){ const v=o[k]; if(v&&typeof v==='object') return Object.keys(v).length>0; return !!v; }); }
 function examStateEmpty(y,exam){ const st=(y.examStates||{})[exam.id]; if(!st) return true; if(st.confirmed) return false; return !(stHas(st.prefill)||stHas(st.assignments)||stHas(st.mobilized)); }
-function pruneEmptySlots(y){ (y.exams||[]).forEach(function(ex){ if(!examStateEmpty(y,ex)) return; const kept=(ex.slots||[]).filter(slotHasExam); if(kept.length!==(ex.slots||[]).length) ex.slots=kept; }); }
+function pruneEmptySlots(y){ (y.exams||[]).forEach(function(ex){ if(!examStateEmpty(y,ex)) return; const kept=(ex.slots||[]).filter(function(sl){ return sl.keep||slotHasExam(sl); }); if(kept.length!==(ex.slots||[]).length) ex.slots=kept; }); }
 function prefillJugyoForG3Final(y){ (y.exams||[]).forEach(function(ex){ if(!isG3FinalExam(ex)) return; (ex.slots||[]).forEach(function(sl){ if(!sl.subjects) sl.subjects={}; const tok=jugyoTokenForSlot(sl); if(!tok) return; ['g1','g2'].forEach(function(f){ const v=sl.subjects[f]; if(v==null||String(v).trim()==='') sl.subjects[f]=tok; }); }); }); }
 const DEFAULT_MASTER=[
  {pattern:'フードデザイン',rooms:['3-2','3-4'],row:'any'},
@@ -1535,7 +1536,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV71';
+const LS_KEY='examSupervisorV73';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1544,6 +1545,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s72=JSON.parse(localStorage.getItem('examSupervisorV72')); if(s72&&s72.years&&s72.years[s72.currentYear]) return normalizeState(s72); }catch(e){}
+  try{ const s71=JSON.parse(localStorage.getItem('examSupervisorV71')); if(s71&&s71.years&&s71.years[s71.currentYear]) return normalizeState(s71); }catch(e){}
   try{ const s70=JSON.parse(localStorage.getItem('examSupervisorV70')); if(s70&&s70.years&&s70.years[s70.currentYear]) return normalizeState(s70); }catch(e){}
   try{ const s69=JSON.parse(localStorage.getItem('examSupervisorV69')); if(s69&&s69.years&&s69.years[s69.currentYear]) return normalizeState(s69); }catch(e){}
   try{ const s68=JSON.parse(localStorage.getItem('examSupervisorV68')); if(s68&&s68.years&&s68.years[s68.currentYear]) return normalizeState(s68); }catch(e){}
@@ -1994,13 +1997,31 @@ function needsBackup(){ if(backupMark===null) return true; try{ return JSON.stri
 function markBackedUp(){ try{ backupMark=JSON.stringify(state); localStorage.setItem('examSupervisorBackupMark',backupMark); }catch(e){} refreshBackupWarn(); }
 function refreshBackupWarn(){ const el=$('backupWarn'); if(el) el.style.display=(currentView==='home'&&needsBackup())?'':'none'; }
 let startPickPending=false;
-window.addEventListener('focus',function(){ if(startPickPending){ setTimeout(function(){ if(startPickPending&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartChoiceModal(); },400); } });
-function openStartChoiceModal(){
+let startPurpose=null;
+let startStage='purpose';
+window.addEventListener('focus',function(){ if(startPickPending){ setTimeout(function(){ if(startPickPending&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartReturn(); },400); } });
+function openStartReturn(){ if(startStage==='load') openStartLoadModal(); else openStartPurposeModal(); }
+function openStartPurposeModal(){
+  startStage='purpose';
   $('modal').classList.add('startchoice');
-  openModal('作業の始め方を選んでください',[
-    {label:'読み込ませずに作業する（1学期中間考査の作成・システム的作業）', cls:'', fn:function(){ startPickPending=false; }},
-    {label:'バックアップを読み込む（それ以外の考査の作成）', cls:'', fn:function(){ startPickPending=true; $('backupFile').click(); }}
-  ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
+  openModal('何をしますか？',[
+    {label:'考査監督表を作成する', cls:'', fn:function(){ startPurpose='exam'; openStartLoadModal(); }},
+    {label:'システム設定を行う', cls:'', fn:function(){ openStartSettingsModal(); }}
+  ],'考査監督表の作成は、最新のバックアップを読み込んでから行います。システム設定は、年度始めか年度途中かで進み方が変わります。',true);
+}
+function openStartSettingsModal(){
+  $('modal').classList.add('startchoice');
+  openModal('システム設定の種類を選んでください',[
+    {label:'年度始めの設定', cls:'', fn:function(){ startPickPending=false; startPurpose=null; startStage='purpose'; }},
+    {label:'年度途中の設定変更', cls:'', fn:function(){ startPurpose='settingsMid'; openStartLoadModal(); }}
+  ],'年度途中の設定変更は、最新のバックアップを読み込んでから行ってください。古いデータのまま変更すると、次の読み込みで消えてしまいます。',true);
+}
+function openStartLoadModal(){
+  startStage='load';
+  $('modal').classList.add('startchoice');
+  const opts=[{label:'バックアップを読み込む', cls:'', fn:function(){ startPickPending=true; $('backupFile').click(); }}];
+  opts.push({label:'もどる', cls:'', fn:function(){ openStartPurposeModal(); }});
+  openModal('バックアップを読み込んでください',opts,'最新のバックアップファイルを選んでください。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。',true);
 }
 function openForcedBackupModal(title,desc,allowLoad){
   const opts=[{label:'バックアップをダウンロードする',cls:'go',fn:function(){ exportBackup(); }}];
@@ -2019,7 +2040,7 @@ function exportBackup(){
   markBackedUp();
 }
 function applyBackup(payload){
-  if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartChoiceModal(); return; }
+  if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartReturn(); return; }
   const years=Object.keys(payload.state.years);
   const cy=payload.state.currentYear||years[0];
   const y=payload.state.years[cy]||{teachers:[],exams:[]};
@@ -2028,15 +2049,16 @@ function applyBackup(payload){
   const desc='保存日時：'+(when?when.toLocaleString('ja-JP'):'不明')+'／対象年度：'+years.join('・')+'／'+cy+'年度の教員：'+(y.teachers||[]).length+'名／確定済みの考査：'+(confNames.length?confNames.join('、'):'なし')+'。読み込むと、この端末の現在のデータはバックアップの内容に置き換わります。';
   openModal('バックアップを読み込みますか？',[
     {label:'読み込む', cls:'go', fn:function(){
-      startPickPending=false;
+      const purpose=startPurpose;
+      startPickPending=false; startPurpose=null; startStage='purpose';
       const keepYear=state.currentYear;
       state=normalizeState(payload.state);
       if(keepYear&&state.years[keepYear]&&state.currentYear!==keepYear){ state.currentYear=keepYear; const ky=state.years[keepYear]; state.currentExamId=ky.exams.length?ky.exams[0].id:null; }
       currentView='home'; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; clearSettingsDirty();
       saveState(); markBackedUp(); render();
-      openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){ if(!yearChosen) openYearModal(); }}]);
+      openModal('バックアップを読み込みました',[{label:'OK',cls:'go',fn:function(){ if(!yearChosen) openYearModal(); else if(purpose==='exam') $('cardExam').click(); }}]);
     }},
-    {label:'やめる', cls:'', fn:function(){ if(startPickPending) openStartChoiceModal(); }}
+    {label:'やめる', cls:'', fn:function(){ if(startPickPending) openStartReturn(); }}
   ],desc);
 }
 let totalsEdit=false;
@@ -2144,14 +2166,47 @@ function resetExamWork(y,exam){
   st.prefill={}; st.assignments={}; st.mobilized={};
 }
 function subjInputVal(v){ return (v||'').replace(/\n/g,' / '); }
-function subjParseVal(v){ const parts=String(v||'').split('/').map(function(x){ return x.trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
+function subjParseVal(v){ const parts=String(v||'').split(/[\n・／\/、]/).map(function(x){ return x.trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
 function subjCellHtml(y,exam,si,f,val){
-  const tracks={g1:['1年'],g2:['2年'],g3b:['3年文','3年共通'],g3r:['3年理','3年共通']}[f];
-  const cur=splitSubjects(val);
-  const chips=cur.map(function(t){ return '<span class="chip">'+esc(t)+' <button class="chipx" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" data-t="'+esc(t)+'">×</button></span>'; }).join(' ');
-  const opts=(y.subjects||[]).filter(function(s2){ return tracks.indexOf(s2.track)>=0&&s2.name&&cur.indexOf(s2.name)<0; })
-    .map(function(s2){ return '<option value="'+esc(s2.name)+'">'+esc(s2.name)+'</option>'; }).join('');
-  return '<td>'+chips+' <select class="subj-sel" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'"><option value="">＋追加</option><option value="__JUGYO__">授業</option>'+opts+'</select></td>';
+  const lines=splitSubjects(val);
+  const rows=Math.min(5,Math.max(2,lines.length));
+  return '<td class="subjcell"><textarea class="slot-in subj-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" rows="'+rows+'">'+esc(lines.join('\n'))+'</textarea></td>';
+}
+function parseTsv(text){
+  const rows=[]; let row=[], cur='', inQ=false;
+  const t=String(text||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  for(let i=0;i<t.length;i++){ const c=t[i];
+    if(inQ){ if(c==='"'){ if(t[i+1]==='"'){ cur+='"'; i++; } else inQ=false; } else cur+=c; }
+    else if(c==='"'&&cur==='') inQ=true;
+    else if(c==='\t'){ row.push(cur); cur=''; }
+    else if(c==='\n'){ row.push(cur); rows.push(row); row=[]; cur=''; }
+    else cur+=c;
+  }
+  row.push(cur); rows.push(row);
+  while(rows.length&&rows[rows.length-1].every(function(v){ return v===''; })) rows.pop();
+  return rows;
+}
+function planPaste(e){
+  const ta=e.target;
+  if(!ta||!ta.classList||!ta.classList.contains('subj-in')) return;
+  const cd=e.clipboardData||window.clipboardData; if(!cd) return;
+  const text=cd.getData('text'); if(!text) return;
+  const grid=parseTsv(text);
+  if(!(grid.length>1||(grid[0]&&grid[0].length>1))) return;
+  e.preventDefault();
+  const y=curYear(); const ex=y.exams.find(function(x){ return x.id===ta.dataset.exam; }); if(!ex) return;
+  const order=['g1','g2','g3b','g3r']; if(isG12FinalExam(ex)) order.splice(2,2);
+  const fi=order.indexOf(ta.dataset.f); if(fi<0) return;
+  const si0=parseInt(ta.dataset.si,10); const area=$('planArea');
+  grid.forEach(function(row,ri){
+    const f=order[fi+ri]; if(!f) return;
+    row.forEach(function(cell,ci){
+      const si=si0+ci; if(si>=ex.slots.length) return;
+      const cellEl=area.querySelector('.subj-in[data-exam="'+ex.id+'"][data-si="'+si+'"][data-f="'+f+'"]');
+      if(cellEl) cellEl.value=String(cell||'').split('\n').map(function(x){ return x.trim(); }).filter(Boolean).join('\n');
+    });
+  });
+  markPlanDirty();
 }
 function openJugyoPicker(examId, si, f){
   const dows=['月','火','水','木','金'];
@@ -2175,16 +2230,20 @@ function renderPlan(){
     const st=examStateOf(y,exam.id);
     h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <select class="exam-tstyle" data-exam="'+exam.id+'"><option value="basic"'+(exam.timeStyle!=='g3'?' selected':'')+'>時間：基本</option><option value="g3"'+(exam.timeStyle==='g3'?' selected':'')+'>時間：3学年末</option></select> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
     const noG3=isG12FinalExam(exam);
-    h+='<div class="scroll"><table><tr><th>日付</th><th>時限</th><th>1年 科目</th><th>2年 科目</th>'+(noG3?'':'<th>3年（文）科目</th><th>3年（理）科目</th>')+'<th></th></tr>';
-    exam.slots.forEach(function(s,si){
-      h+='<tr><td><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="date" value="'+esc(s.date||'')+'" size="12"></td>'
-        +'<td><input type="number" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="period" value="'+s.period+'" style="width:52px"></td>'
-        +subjCellHtml(y,exam,si,'g1',s.subjects&&s.subjects.g1)
-        +subjCellHtml(y,exam,si,'g2',s.subjects&&s.subjects.g2)
-        +(noG3?'':subjCellHtml(y,exam,si,'g3b',s.subjects&&s.subjects.g3b)+subjCellHtml(y,exam,si,'g3r',s.subjects&&s.subjects.g3r))
-        +'<td><button class="danger slot-del" data-exam="'+exam.id+'" data-si="'+si+'">削除</button></td></tr>';
+    h+='<div class="scroll"><table class="plan-grid"><tr><th class="rowlab"></th>';
+    exam.slots.forEach(function(sl,si){ h+='<th><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="date" value="'+esc(sl.date||'')+'" size="11"></th>'; });
+    h+='</tr><tr><th class="rowlab">時限</th>';
+    exam.slots.forEach(function(sl,si){ h+='<td style="text-align:center"><input type="number" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="period" value="'+sl.period+'" style="width:46px"></td>'; });
+    h+='</tr>';
+    const trackRows=[['g1','1年'],['g2','2年']]; if(!noG3){ trackRows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
+    trackRows.forEach(function(tr2){
+      h+='<tr><th class="rowlab">'+tr2[1]+'</th>';
+      exam.slots.forEach(function(sl,si){ h+=subjCellHtml(y,exam,si,tr2[0],sl.subjects&&sl.subjects[tr2[0]]); });
+      h+='</tr>';
     });
-    h+='</table></div><p><button class="slot-add" data-exam="'+exam.id+'">コマを追加</button> <span class="small">科目はプルダウンから追加できます（科目の登録は基本設定の「科目登録」です）。コマの追加・削除をすると、その考査の割当はクリアされます（事前記入は可能な範囲で引き継ぎます）。</span></p></div>';
+    h+='<tr><th class="rowlab"></th>';
+    exam.slots.forEach(function(sl,si){ h+='<td style="text-align:center"><button class="danger slot-del" data-exam="'+exam.id+'" data-si="'+si+'">削除</button></td>'; });
+    h+='</tr></table></div><p><button class="slot-add" data-exam="'+exam.id+'">コマを追加</button> <span class="small">セルをクリックして直接入力できます（1行に1科目、授業は「月①」の形で入力）。Excelで科目の範囲だけをコピーして、貼り付けたい左上のセルに貼ると、そのまま表に入ります。コマの追加・削除をすると、その考査の割当はクリアされます（事前記入は可能な範囲で引き継ぎます）。</span></p></div>';
   });
   if(!y.exams.length) h='<p class="small">考査がありません。下から追加するか、年間計画Excelを取り込んでください。</p>';
   area.innerHTML=h;
@@ -2197,31 +2256,8 @@ function renderPlan(){
   area.querySelectorAll('.slot-in').forEach(function(inp){
     inp.addEventListener('change',function(){ markPlanDirty(); });
   });
-  area.querySelectorAll('.subj-sel').forEach(function(sel){
-    sel.addEventListener('change',function(){
-      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
-      if(!sel.value) return;
-      if(sel.value==='__JUGYO__'){ openJugyoPicker(sel.dataset.exam, parseInt(sel.dataset.si,10), sel.dataset.f); sel.value=''; return; }
-      const ex=y.exams.find(function(e){ return e.id===sel.dataset.exam; }); if(!ex) return;
-      const sl=ex.slots[parseInt(sel.dataset.si,10)]; if(!sl) return;
-      if(!sl.subjects) sl.subjects={};
-      const f=sel.dataset.f;
-      const cur=splitSubjects(sl.subjects[f]);
-      if(cur.indexOf(sel.value)<0) cur.push(sel.value);
-      sl.subjects[f]=cur.length?cur.join('\n'):null;
-      saveState(); render();
-    });
-  });
-  area.querySelectorAll('.chipx').forEach(function(b){
-    b.addEventListener('click',function(){
-      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
-      const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
-      const sl=ex.slots[parseInt(b.dataset.si,10)]; if(!sl||!sl.subjects) return;
-      const f=b.dataset.f;
-      const cur=splitSubjects(sl.subjects[f]).filter(function(t){ return t!==b.dataset.t; });
-      sl.subjects[f]=cur.length?cur.join('\n'):null;
-      saveState(); render();
-    });
+  area.querySelectorAll('.subj-in').forEach(function(inp){
+    inp.addEventListener('input',function(){ markPlanDirty(); });
   });
   area.querySelectorAll('.slot-add').forEach(function(b){
     b.addEventListener('click',function(){
@@ -2229,7 +2265,7 @@ function renderPlan(){
       const ex=y.exams.find(function(e){ return e.id===b.dataset.exam; }); if(!ex) return;
       const st=examStateOf(y,ex.id); if(st.confirmed){ alert('確定済みの考査です。先に確定解除してください。'); return; }
       const last=ex.slots[ex.slots.length-1];
-      ex.slots.push({ date:last?last.date:'', period:last?(last.period||1):1, subjects:{} });
+      ex.slots.push({ date:last?last.date:'', period:last?(last.period||1):1, subjects:{}, keep:true });
       st.assignments={}; st.mobilized={}; saveState(); render();
     });
   });
@@ -2264,6 +2300,7 @@ function renderPlan(){
     });
   });
 }
+$('planArea').addEventListener('paste',planPaste);
 // ---------- rooms master ----------
 function subjRoomsCellHtml(y,m,mi){
   const isG12=(m.track==='1年'||m.track==='2年');
@@ -2696,7 +2733,7 @@ $('backupFile').addEventListener('change',function(){
   const f=this.files&&this.files[0]; this.value='';
   if(!f) return;
   const r=new FileReader();
-  r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartChoiceModal(); } };
+  r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartReturn(); } };
   r.readAsText(f);
 });
 $('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; render(); });
@@ -3206,7 +3243,7 @@ function openYearModal(){
 function openSelectedYear(){
   const yr=$('yearSelect').value; if(!yr||!state.years[yr]) return;
   yearChosen=true;
-  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); openStartChoiceModal();
+  state.currentYear=yr; const y=curYear(); state.currentExamId=y.exams.length?y.exams[0].id:null; examStep=1; stampMark=null; postMode=null; postSel=null; postExamId=null; currentView='home'; saveState(); closeYearModal(); render(); startPurpose=null; openStartPurposeModal();
 }
 function closeYearModal(){ $('yearModal').classList.remove('open'); }
 $('btnLogin').addEventListener('click',function(){
