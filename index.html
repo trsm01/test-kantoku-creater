@@ -189,6 +189,7 @@ input[type=file]{font-size:13px}
   #printClassArea{display:block!important;page-break-before:always}
 }
 .tot-in{width:5em;text-align:center}
+.dg0{background:#eaf2fa}.dg1{background:#fdf3e3}.dg2{background:#e9f6ec}.dg3{background:#fdeef2}.dgl{border-left:3px solid #1f4e79 !important}.dgr{border-right:3px solid #1f4e79 !important}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}.cal-dow{text-align:center;font-weight:bold;color:#1f4e79}.cal-day{padding:8px 0;text-align:center;border:1px solid #b9cfe2;border-radius:6px;background:#fff;cursor:pointer;font:inherit}.cal-day.sel{background:#2e75b6;color:#fff;font-weight:bold}
 .subjwrap{min-width:104px}.subj-sel{max-width:130px;margin-top:2px;font-size:13px}
 .subj-in{width:100%;min-width:104px;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.4;padding:3px 4px;border:1px solid #b9cfe2;border-radius:4px;resize:vertical;background:#fff}.subj-in:focus{outline:2px solid #2e75b6;outline-offset:-1px}td.subjcell{padding:2px}.plan-grid th.rowlab{white-space:nowrap;background:#dbe7f3}
@@ -431,7 +432,8 @@ input[type=file]{font-size:13px}
 <p style="display:flex;justify-content:space-between;align-items:center"><button id="calPrev">← 前月</button><b id="calYm"></b><button id="calNext">次月 →</button></p>
 <div class="cal-grid" id="calGrid"></div>
 <p class="small" id="calInfo"></p>
-<p class="small">日付をタップして考査日を選んでください（何日でも選べます）。選んだ日×4時限のコマを作成し、表の列数がそれに合わせて変わります。日程を変更すると、その考査の割当はクリアされます（科目と事前記入は、日付と時限が同じコマに引き継ぎます）。</p>
+<div id="calDays"></div>
+<p class="small">日付をタップして考査日を選んでください（何日でも選べます）。選んだ日ごとに「何時間目まで」かを設定すると、その分だけコマを作成し、表の列数がそれに合わせて変わります。日程を変更すると、その考査の割当はクリアされます（科目と事前記入は、日付と時限が同じコマに引き継ぎます）。</p>
 <p><button class="primary" id="calApply">この日程で作成</button> <button id="calCancel">やめる</button></p>
 </div></div>
 
@@ -1564,7 +1566,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV77';
+const LS_KEY='examSupervisorV78';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1573,6 +1575,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s77=JSON.parse(localStorage.getItem('examSupervisorV77')); if(s77&&s77.years&&s77.years[s77.currentYear]) return normalizeState(s77); }catch(e){}
   try{ const s76=JSON.parse(localStorage.getItem('examSupervisorV76')); if(s76&&s76.years&&s76.years[s76.currentYear]) return normalizeState(s76); }catch(e){}
   try{ const s75=JSON.parse(localStorage.getItem('examSupervisorV75')); if(s75&&s75.years&&s75.years[s75.currentYear]) return normalizeState(s75); }catch(e){}
   try{ const s74=JSON.parse(localStorage.getItem('examSupervisorV74')); if(s74&&s74.years&&s74.years[s74.currentYear]) return normalizeState(s74); }catch(e){}
@@ -1658,7 +1661,7 @@ let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
 let planExamId=null;
-let calExamId=null, calY=2026, calM=4, calSel={}, calFlow=false;
+let calExamId=null, calY=2026, calM=4, calSel={}, calFlow=false, calPeriods={};
 let stampMark=null;
 let teachersDirty=false, teachersDirtyYear=null, roomsDirty=false, roomsDirtyYear=null, settingsDirty=false, settingsDirtyYear=null, planDirty=false, planDirtyYear=null;
 let newRowSeq=0;
@@ -2210,9 +2213,9 @@ function subjWrapHtml(y,exam,si,f,lines){
   const opts=subjOptionsFor(y,f).filter(function(n){ return lines.indexOf(n)<0; }).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
   return chips+'<select class="subj-sel"><option value="">+ 科目を追加</option>'+opts+'<option value="__JUGYO__">授業</option></select>';
 }
-function subjCellHtml(y,exam,si,f,val){
+function subjCellHtml(y,exam,si,f,val,cls){
   const lines=splitSubjects(val);
-  return '<td class="subjcell"><div class="subjwrap" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'">'+subjWrapHtml(y,exam,si,f,lines)+'</div><input type="hidden" class="slot-in subj-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" value="'+esc(lines.join('\n'))+'"></td>';
+  return '<td class="subjcell '+(cls||'')+'"><div class="subjwrap" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'">'+subjWrapHtml(y,exam,si,f,lines)+'</div><input type="hidden" class="slot-in subj-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" value="'+esc(lines.join('\n'))+'"></td>';
 }
 function subjCellInput(examId,si,f){ return document.querySelector('.subj-in[data-exam="'+examId+'"][data-si="'+si+'"][data-f="'+f+'"]'); }
 function subjCellWrap(examId,si,f){ return document.querySelector('.subjwrap[data-exam="'+examId+'"][data-si="'+si+'"][data-f="'+f+'"]'); }
@@ -2366,19 +2369,23 @@ function renderPlan(){
     const st=examStateOf(y,exam.id);
     h+='<div class="slotblock"><h3><input type="text" class="exam-name" data-exam="'+exam.id+'" value="'+esc(exam.name)+'"> <span class="badge '+(st.confirmed?'locked':'open')+'">'+(st.confirmed?'確定済み':'未確定')+'</span> <button class="danger exam-del" data-exam="'+exam.id+'">この考査を削除</button></h3>';
     const noG3=isG12FinalExam(exam);
+    const groups=[]; exam.slots.forEach(function(sl,si){ const lg=groups[groups.length-1]; if(lg&&exam.slots[lg.start].date===sl.date&&si===lg.start+lg.count) lg.count++; else groups.push({start:si,count:1}); });
+    const grpOf=[], grpFirst={}, grpLast={};
+    groups.forEach(function(g,gi){ for(let j=0;j<g.count;j++) grpOf[g.start+j]=gi; grpFirst[g.start]=true; grpLast[g.start+g.count-1]=true; });
+    function gcls(si){ return 'dg'+(grpOf[si]%4)+(grpFirst[si]?' dgl':'')+(grpLast[si]?' dgr':''); }
     h+='<div class="scroll"><table class="plan-grid"><tr><th class="rowlab"></th>';
-    exam.slots.forEach(function(sl,si){ h+='<th><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="date" value="'+esc(sl.date||'')+'" size="11"></th>'; });
+    groups.forEach(function(g,gi){ const sl=exam.slots[g.start]; h+='<th colspan="'+g.count+'" class="dg'+(gi%4)+' dgl dgr"><input type="text" class="slot-in" data-exam="'+exam.id+'" data-si="'+g.start+'" data-f="date" value="'+esc(sl.date||'')+'" size="11"></th>'; });
     h+='</tr><tr><th class="rowlab">時限</th>';
-    exam.slots.forEach(function(sl,si){ h+='<td style="text-align:center"><input type="number" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="period" value="'+sl.period+'" style="width:46px"></td>'; });
+    exam.slots.forEach(function(sl,si){ h+='<td class="'+gcls(si)+'" style="text-align:center"><input type="number" class="slot-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="period" value="'+sl.period+'" style="width:46px"></td>'; });
     h+='</tr>';
     const trackRows=[['g1','1年'],['g2','2年']]; if(!noG3){ trackRows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
     trackRows.forEach(function(tr2){
       h+='<tr><th class="rowlab">'+tr2[1]+'</th>';
-      exam.slots.forEach(function(sl,si){ h+=subjCellHtml(y,exam,si,tr2[0],sl.subjects&&sl.subjects[tr2[0]]); });
+      exam.slots.forEach(function(sl,si){ h+=subjCellHtml(y,exam,si,tr2[0],sl.subjects&&sl.subjects[tr2[0]],gcls(si)); });
       h+='</tr>';
     });
     h+='<tr><th class="rowlab"></th>';
-    exam.slots.forEach(function(sl,si){ h+='<td style="text-align:center"><button class="danger slot-del" data-exam="'+exam.id+'" data-si="'+si+'">削除</button></td>'; });
+    exam.slots.forEach(function(sl,si){ h+='<td class="'+gcls(si)+'" style="text-align:center"><button class="danger slot-del" data-exam="'+exam.id+'" data-si="'+si+'">削除</button></td>'; });
     h+='</tr></table></div><p><button class="cal-open" data-exam="'+exam.id+'">日程をカレンダーで設定</button> <button class="slot-add" data-exam="'+exam.id+'">コマを追加</button> <span class="small">科目はプルダウンから選んでください（その学年に登録された科目だけが表示されます）。「授業」を選ぶと曜日・時限を指定できます。Excelで科目の範囲をコピーして、左上のセルを選んで貼り付けることもできます。コマの追加・削除をすると、その考査の割当はクリアされます（事前記入は可能な範囲で引き継ぎます）。</span></p></div>';
   });
   if(!y.exams.length) h='<p class="small">考査がありません。下から追加するか、年間計画Excelを取り込んでください。</p>';
@@ -2479,9 +2486,9 @@ function openCalModal(examId, flow){
   const y=curYear(); const ex=y.exams.find(function(e){ return e.id===examId; }); if(!ex) return;
   const st=examStateOf(y,ex.id); if(st.confirmed){ alert('確定済みの考査です。先に確定解除してください。'); return; }
   calFlow=!!flow;
-  calExamId=examId; calSel={};
+  calExamId=examId; calSel={}; calPeriods={};
   let init=null;
-  (ex.slots||[]).forEach(function(sl){ const pp=slotDateToYMD(sl.date); if(pp){ calSel[calKey(pp.y,pp.m,pp.d)]=true; if(!init) init=pp; } });
+  (ex.slots||[]).forEach(function(sl){ const pp=slotDateToYMD(sl.date); if(pp){ const k=calKey(pp.y,pp.m,pp.d); calSel[k]=true; calPeriods[k]=(calPeriods[k]||0)+1; if(!init) init=pp; } });
   const start=init||examDefaultMonth(ex.name); calY=start.y; calM=start.m;
   $('calTitle').textContent='日程の設定：'+ex.name;
   $('calModal').classList.add('open'); renderCal();
@@ -2495,8 +2502,16 @@ function renderCal(){
   for(let dd=1;dd<=days;dd++){ const k=calKey(calY,calM,dd); h+='<button type="button" class="cal-day'+(calSel[k]?' sel':'')+'" data-k="'+k+'">'+dd+'</button>'; }
   grid.innerHTML=h;
   grid.querySelectorAll('.cal-day').forEach(function(b){ b.addEventListener('click',function(){ const k=b.dataset.k; if(calSel[k]) delete calSel[k]; else calSel[k]=true; renderCal(); }); });
-  const keys=Object.keys(calSel).sort();
-  $('calInfo').textContent=keys.length?('選択中：'+keys.length+'日（'+keys.map(function(k){ const pp=k.split('-'); return pp[1]+'月'+pp[2]+'日'; }).join('、')+'）→ '+keys.length*4+'コマ'):'選択中：0日';
+  const keys=Object.keys(calSel).sort(function(a,b){ const pa=a.split('-').map(Number), pb=b.split('-').map(Number); return pa[0]-pb[0]||pa[1]-pb[1]||pa[2]-pb[2]; });
+  keys.forEach(function(k){ if(!calPeriods[k]) calPeriods[k]=4; });
+  const total=keys.reduce(function(a,k){ return a+(calPeriods[k]||4); },0);
+  $('calInfo').textContent=keys.length?('選択中：'+keys.length+'日 → '+total+'コマ'):'選択中：0日';
+  const daysEl=$('calDays');
+  if(daysEl){
+    daysEl.innerHTML=keys.map(function(k){ const pp=k.split('-').map(Number); const lab=dateLabel(pp[0],pp[1],pp[2]);
+      return '<p class="small" style="margin:4px 0">'+lab+' は <select class="cal-per" data-k="'+k+'">'+[1,2,3,4].map(function(n){ return '<option value="'+n+'"'+(calPeriods[k]===n?' selected':'')+'>'+n+'時間目</option>'; }).join('')+'</select> まで</p>'; }).join('');
+    daysEl.querySelectorAll('.cal-per').forEach(function(sel2){ sel2.addEventListener('change',function(){ calPeriods[sel2.dataset.k]=parseInt(sel2.value,10)||4; renderCal(); }); });
+  }
 }
 function applyCal(){
   const y=curYear(); const ex=y.exams.find(function(e){ return e.id===calExamId; }); if(!ex) return;
@@ -2507,7 +2522,8 @@ function applyCal(){
   (ex.slots||[]).forEach(function(sl){ oldByKey[sl.date+'|'+sl.period]={subjects:sl.subjects}; });
   const newSlots=[]; const newIndex={};
   keys.forEach(function(k){ const pp=k.split('-').map(Number); const label=dateLabel(pp[0],pp[1],pp[2]);
-    for(let per=1;per<=4;per++){ const key=label+'|'+per; const old=oldByKey[key]; newIndex[key]=newSlots.length; newSlots.push({date:label, period:per, subjects: old?deepCopy(old.subjects||{}):{}, keep:true}); } });
+    const maxp=calPeriods[k]||4;
+    for(let per=1;per<=maxp;per++){ const key=label+'|'+per; const old=oldByKey[key]; newIndex[key]=newSlots.length; newSlots.push({date:label, period:per, subjects: old?deepCopy(old.subjects||{}):{}, keep:true}); } });
   const np={};
   Object.keys(st.prefill||{}).forEach(function(ti){ const nm={}; Object.keys(st.prefill[ti]).forEach(function(siStr){ const sl=ex.slots[parseInt(siStr,10)]; if(!sl) return; const nk=newIndex[sl.date+'|'+sl.period]; if(nk!=null) nm[String(nk)]=st.prefill[ti][siStr]; }); if(Object.keys(nm).length) np[ti]=nm; });
   ex.slots=newSlots; st.prefill=np; st.assignments={}; st.mobilized={};
@@ -3038,7 +3054,7 @@ $('btnUpdatePlan').addEventListener('click',function(){
     const ex=y.exams.find(function(e){ return e.id===inp.dataset.exam; }); if(!ex) return;
     const s=ex.slots[parseInt(inp.dataset.si,10)]; if(!s) return;
     const f=inp.dataset.f;
-    if(f==='date') s.date=normStr(inp.value).trim();
+    if(f==='date'){ const nd=normStr(inp.value).trim(); const old=s.date; let j=parseInt(inp.dataset.si,10); while(j<ex.slots.length&&ex.slots[j].date===old){ ex.slots[j].date=nd; j++; } }
     else if(f==='period') s.period=parseInt(fw2hw(inp.value),10)||1;
     else { if(!s.subjects) s.subjects={}; s.subjects[f]=subjParseVal(fw2hw(inp.value)); }
   });
