@@ -1578,7 +1578,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV81';
+const LS_KEY='examSupervisorV82';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1587,6 +1587,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s81=JSON.parse(localStorage.getItem('examSupervisorV81')); if(s81&&s81.years&&s81.years[s81.currentYear]) return normalizeState(s81); }catch(e){}
   try{ const s80=JSON.parse(localStorage.getItem('examSupervisorV80')); if(s80&&s80.years&&s80.years[s80.currentYear]) return normalizeState(s80); }catch(e){}
   try{ const s79=JSON.parse(localStorage.getItem('examSupervisorV79')); if(s79&&s79.years&&s79.years[s79.currentYear]) return normalizeState(s79); }catch(e){}
   try{ const s78=JSON.parse(localStorage.getItem('examSupervisorV78')); if(s78&&s78.years&&s78.years[s78.currentYear]) return normalizeState(s78); }catch(e){}
@@ -2712,6 +2713,16 @@ function openModal(title,opts,desc,sticky){
     box.appendChild(b);
   });
   $('modal').classList.add('open');
+  const mbtns=[...box.querySelectorAll('.opt')];
+  if($('modalCancel').style.display!=='none') mbtns.push($('modalCancel'));
+  equalizeBtns(mbtns);
+}
+function equalizeBtns(list){
+  const btns=(list||[]).filter(Boolean);
+  btns.forEach(function(b){ b.style.width=''; });
+  if(btns.length<2) return;
+  let mx=0; btns.forEach(function(b){ mx=Math.max(mx,b.offsetWidth); });
+  if(mx>0) btns.forEach(function(b){ b.style.width=mx+'px'; });
 }
 function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); $('modal').classList.remove('startchoice'); $('modalCancel').style.display=''; }
 $('modalCancel').addEventListener('click',closeModal);
@@ -2869,6 +2880,9 @@ function closeWizard(){
   detachWizard();
   currentView='home'; render();
 }
+function equalizeWizBtns(){
+  ['wizPaneMethod','wizPaneExcel'].forEach(function(id){ const p=$(id); if(p) equalizeBtns([...p.querySelectorAll('.opt')]); });
+}
 function setWizStage(stage){
   wizStage=stage;
   const y=curYear(), exam=curExam();
@@ -2885,6 +2899,7 @@ function setWizStage(stage){
   nx.textContent=WIZ_NEXT[stage];
   nx.disabled=(stage==='assign'&&!(st&&Object.keys(st.assignments||{}).length));
   render();
+  equalizeWizBtns();
 }
 $('wizClose').addEventListener('click',closeWizard);
 $('wizBack').addEventListener('click',function(){
