@@ -336,7 +336,7 @@ input[type=file]{font-size:13px}
     <div id="roomImportPanel"></div>
     <div id="unregArea"></div>
     <div class="scroll"><table id="masterTable" style="width:auto"></table></div>
-    <p class="noprint"><button id="btnAddMaster">科目を追加</button> <span class="small">時間割の科目は、ここに登録したものから選んで入力します。1・2年の科目は通常「全HR（自動）」で、その学年の全教室で実施します。一部の教室だけで行う科目は「教室を指定」で変更できます。</span></p>
+    <p class="noprint"><button id="btnAddMaster">科目を追加</button> <span class="small">時間割の科目は、ここに登録したものから選んで入力します。1・2年の科目は通常「全HR（自動）」で、その学年の全教室で実施します。一部の教室だけで行う科目は「教室を指定」で変更できます。Excelで「科目名・学年・コース・実施教室」の範囲をコピーして、科目名のマスに貼り付けても入力できます。</span></p>
     <p class="noprint"><button id="btnUpdateRooms" class="upd">更新</button> <span id="updRoomsMsg" class="small"></span></p>
   </section>
 
@@ -349,7 +349,7 @@ input[type=file]{font-size:13px}
       <input type="file" id="teacherListFile" accept=".xlsx,.xls">
       <span id="teacherListMsg" class="small"></span>
     </div>
-    <p class="small">教員別表（前回迄つき）または「氏名・学年・分掌」の一覧表から取り込めます。取り込むと教員一覧を置き換え、各考査の割当・事前記入・確定はクリアされます。</p>
+    <p class="small">教員別表（前回迄つき）または「氏名・学年・分掌」の一覧表から取り込めます。取り込むと教員一覧を置き換え、各考査の割当・事前記入・確定はクリアされます。Excelで「氏名・学年・分掌・教科」の範囲をコピーして、氏名のマスに貼り付けても入力できます（行が足りなければ自動で増えます）。</p>
     <p class="small" id="teacherSum"></p>
     <div class="scroll"><table id="teacherMasterTable" style="width:auto"></table></div>
     <p class="noprint"><button id="btnAddTeacher">教員を追加</button></p>
@@ -1536,7 +1536,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV73';
+const LS_KEY='examSupervisorV74';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1545,6 +1545,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s73=JSON.parse(localStorage.getItem('examSupervisorV73')); if(s73&&s73.years&&s73.years[s73.currentYear]) return normalizeState(s73); }catch(e){}
   try{ const s72=JSON.parse(localStorage.getItem('examSupervisorV72')); if(s72&&s72.years&&s72.years[s72.currentYear]) return normalizeState(s72); }catch(e){}
   try{ const s71=JSON.parse(localStorage.getItem('examSupervisorV71')); if(s71&&s71.years&&s71.years[s71.currentYear]) return normalizeState(s71); }catch(e){}
   try{ const s70=JSON.parse(localStorage.getItem('examSupervisorV70')); if(s70&&s70.years&&s70.years[s70.currentYear]) return normalizeState(s70); }catch(e){}
@@ -2186,6 +2187,83 @@ function parseTsv(text){
   while(rows.length&&rows[rows.length-1].every(function(v){ return v===''; })) rows.pop();
   return rows;
 }
+function setSelectValue(sel,val){
+  if(!sel) return false;
+  const v=String(val||'').trim(); if(v==='') return true;
+  const hit=[].slice.call(sel.options).find(function(o){ return o.value===v||o.textContent===v; });
+  if(hit){ sel.value=hit.value; return true; }
+  return false;
+}
+function gridFromPaste(e){
+  const cd=e.clipboardData||window.clipboardData; if(!cd) return null;
+  const text=cd.getData('text'); if(!text) return null;
+  const grid=parseTsv(text);
+  if(!(grid.length>1||(grid[0]&&grid[0].length>1))) return null;
+  return grid;
+}
+function teachersPaste(e){
+  const ta=e.target;
+  if(!ta||!ta.classList||!ta.classList.contains('t-in')) return;
+  const grid=gridFromPaste(e); if(!grid) return;
+  e.preventDefault();
+  const tbl=$('teacherMasterTable'); if(!tbl) return;
+  const getRows=function(){ return [].slice.call(tbl.querySelectorAll('tr')).slice(1).filter(function(tr){ return tr.querySelector('.t-in'); }); };
+  let rows=getRows();
+  const startRow=rows.indexOf(ta.closest('tr')); if(startRow<0) return;
+  const fields=['name','gradeRole','division','subject'];
+  let guard=0;
+  while(rows.length<startRow+grid.length&&guard<200){ $('btnAddTeacher').click(); rows=getRows(); guard++; }
+  const bad=[];
+  grid.forEach(function(row,ri){
+    const tr=rows[startRow+ri]; if(!tr) return;
+    row.forEach(function(cell,ci){
+      const f=fields[ci]; if(!f) return;
+      const v=String(cell||'').trim(); if(v==='') return;
+      if(f==='name'){ const inp=tr.querySelector('.t-in[data-f="name"]'); if(inp) inp.value=v; }
+      else { const sel=tr.querySelector('.t-sel[data-f="'+f+'"]'); if(!setSelectValue(sel,v)) bad.push(v); }
+    });
+  });
+  markTeachersDirty();
+  const m=$('updTeachersMsg'); if(m) m.textContent='貼り付けました（'+grid.length+'行）。「更新」を押すと反映されます。'+(bad.length?' 選択肢にないため入れなかった値：'+bad.join('、'):'');
+}
+function roomsPaste(e){
+  const ta=e.target;
+  if(!ta||!ta.classList||!ta.classList.contains('m-in')) return;
+  const grid=gridFromPaste(e); if(!grid) return;
+  e.preventDefault();
+  const tbl=$('masterTable'); if(!tbl) return;
+  const getRows=function(){ return [].slice.call(tbl.querySelectorAll('tr')).slice(1).filter(function(tr){ return tr.querySelector('.m-in,.m-sel'); }); };
+  let rows=getRows();
+  const startRow=rows.indexOf(ta.closest('tr')); if(startRow<0) return;
+  const fields=['name','track','rooms'];
+  const startCol=Math.max(0,fields.indexOf(ta.dataset.f));
+  let guard=0;
+  while(rows.length<startRow+grid.length&&guard<300){ $('btnAddMaster').click(); rows=getRows(); guard++; }
+  const bad=[];
+  grid.forEach(function(row,ri){
+    const tr=rows[startRow+ri]; if(!tr) return;
+    row.forEach(function(cell,ci){
+      const f=fields[startCol+ci]; if(!f) return;
+      const v=String(cell||'').trim(); if(v==='') return;
+      if(f==='name'){ const inp=tr.querySelector('input.m-in[data-f="name"]'); if(inp) inp.value=v; }
+      else if(f==='track'){
+        const sel=tr.querySelector('.m-sel'); if(!sel) return;
+        const hit=SUBJ_TRACKS.find(function(t){ return t===v||SUBJ_TRACK_LABEL[t]===v; });
+        if(hit) sel.value=hit; else bad.push(v);
+      }
+      else if(f==='rooms'){
+        const track=tr.querySelector('.m-sel')?tr.querySelector('.m-sel').value:'';
+        if(v==='全HR'||v==='全HR（自動）'){
+          if(track==='1年'||track==='2年') setRoomCell(tr,track,null); else bad.push(v);
+        } else {
+          setRoomCell(tr,track,v.split(/[,、\s]+/).filter(Boolean));
+        }
+      }
+    });
+  });
+  markRoomsDirty();
+  const m=$('updRoomsMsg'); if(m) m.textContent='貼り付けました（'+grid.length+'行）。「更新」を押すと反映されます。'+(bad.length?' 入れなかった値：'+bad.join('、'):'');
+}
 function planPaste(e){
   const ta=e.target;
   if(!ta||!ta.classList||!ta.classList.contains('subj-in')) return;
@@ -2301,6 +2379,8 @@ function renderPlan(){
   });
 }
 $('planArea').addEventListener('paste',planPaste);
+$('teacherMasterTable').addEventListener('paste',teachersPaste);
+$('masterTable').addEventListener('paste',roomsPaste);
 // ---------- rooms master ----------
 function subjRoomsCellHtml(y,m,mi){
   const isG12=(m.track==='1年'||m.track==='2年');
