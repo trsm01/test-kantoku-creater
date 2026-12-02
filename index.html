@@ -189,6 +189,7 @@ input[type=file]{font-size:13px}
   #printClassArea{display:block!important;page-break-before:always}
 }
 .tot-in{width:5em;text-align:center}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}.cal-dow{text-align:center;font-weight:bold;color:#1f4e79}.cal-day{padding:8px 0;text-align:center;border:1px solid #b9cfe2;border-radius:6px;background:#fff;cursor:pointer;font:inherit}.cal-day.sel{background:#2e75b6;color:#fff;font-weight:bold}
 .subj-in{width:100%;min-width:104px;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.4;padding:3px 4px;border:1px solid #b9cfe2;border-radius:4px;resize:vertical;background:#fff}.subj-in:focus{outline:2px solid #2e75b6;outline-offset:-1px}td.subjcell{padding:2px}.plan-grid th.rowlab{white-space:nowrap;background:#dbe7f3}
 </style>
 </head>
@@ -425,6 +426,13 @@ input[type=file]{font-size:13px}
 <p><input type="text" id="newYear" placeholder="例：2027" size="8"> 年度を <button id="btnAddYear">追加</button></p>
 <p class="small">年度を追加すると、科目登録と教室・時間の設定だけを引き継ぎ、教員一覧・年間計画・累計は空（0）から始まります。</p>
 <button class="opt" id="yearCancel">閉じる</button></div></div>
+<div class="modal" id="calModal"><div class="box" style="max-width:440px"><h3 id="calTitle">日程の設定</h3>
+<p style="display:flex;justify-content:space-between;align-items:center"><button id="calPrev">← 前月</button><b id="calYm"></b><button id="calNext">次月 →</button></p>
+<div class="cal-grid" id="calGrid"></div>
+<p class="small" id="calInfo"></p>
+<p class="small">日付をタップして考査日を選んでください（何日でも選べます）。選んだ日×4時限のコマを作成し、表の列数がそれに合わせて変わります。日程を変更すると、その考査の割当はクリアされます（科目と事前記入は、日付と時限が同じコマに引き継ぎます）。</p>
+<p><button class="primary" id="calApply">この日程で作成</button> <button id="calCancel">やめる</button></p>
+</div></div>
 
 <script type="application/json" id="initial-data">{"exams": [{"id": "exam-mid2", "name": "2学期 中間考査", "slots": [{"date": "10月20日（火）", "period": 1, "subjects": {"g1": "火①", "g2": "文学国語", "g3b": "政治経済", "g3r": "政治経済"}}, {"date": "10月20日（火）", "period": 2, "subjects": {"g1": "火②", "g2": "物理基礎", "g3b": "数学理解（文）", "g3r": "日本史探究（理）"}}, {"date": "10月20日（火）", "period": 3, "subjects": {"g1": "火③", "g2": null, "g3b": null, "g3r": null}}, {"date": "10月20日（火）", "period": 4, "subjects": {"g1": "火④", "g2": null, "g3b": null, "g3r": null}}, {"date": "10月21日（水）", "period": 1, "subjects": {"g1": "数学ⅠA", "g2": "歴史総合", "g3b": "文学国語", "g3r": "文学国語"}}, {"date": "10月21日（水）", "period": 2, "subjects": {"g1": null, "g2": "数学Ⅱ", "g3b": "世界史探究", "g3r": "世界史探究\n数学B"}}, {"date": "10月22日（木）", "period": 1, "subjects": {"g1": "公共", "g2": "論理国語", "g3b": "英語ＣⅢ", "g3r": "英語ＣⅢ"}}, {"date": "10月22日（木）", "period": 2, "subjects": {"g1": "現代の国語\n言語文化", "g2": "生物基礎", "g3b": "日本史探究（文）", "g3r": "生物・物理・化学"}}, {"date": "10月22日（木）", "period": 3, "subjects": {"g1": null, "g2": null, "g3b": "生物\n化学", "g3r": null}}, {"date": "10月23日（金）", "period": 1, "subjects": {"g1": "化学基礎", "g2": "英語CⅡ", "g3b": "論理国語", "g3r": "論理国語"}}, {"date": "10月23日（金）", "period": 2, "subjects": {"g1": "英語CⅠ", "g2": "地理総合", "g3b": "総合古典", "g3r": "数学ⅢＣ\n数学理解"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {"0": {"6": "○"}, "1": {"0": "授", "1": "授", "3": "授", "7": "○", "9": "休", "10": "休"}, "2": {"0": "○", "4": "○", "9": "○"}, "3": {"2": "授", "6": "○", "10": "○"}, "4": {"0": "授", "1": "○", "4": "休", "5": "休", "6": "○", "7": "○"}, "5": {"0": "休", "1": "休", "2": "休", "3": "休", "4": "○", "5": "○"}, "6": {"3": "授", "4": "○"}, "7": {"0": "休", "1": "休", "2": "休", "3": "休", "5": "○", "10": "○"}, "8": {"1": "○", "3": "授", "6": "休", "7": "休", "8": "休"}, "9": {"10": "○"}, "10": {"0": "休", "1": "休", "2": "休", "3": "休", "7": "○", "8": "○"}, "11": {"1": "○", "2": "授", "4": "休", "5": "休", "7": "○", "8": "○", "9": "○"}, "14": {"6": "休", "7": "休", "8": "休"}, "15": {"6": "休", "7": "休", "8": "休"}, "16": {"9": "休", "10": "休"}, "17": {"9": "休", "10": "休"}, "18": {"1": "授"}, "19": {"1": "授", "6": "○", "10": "○"}, "20": {"9": "○"}, "21": {"4": "休", "5": "休", "6": "○"}, "22": {"0": "授", "1": "授", "2": "授", "10": "○"}, "23": {"0": "授", "4": "休", "5": "休"}, "24": {"1": "授", "2": "授"}, "25": {"0": "授", "1": "授", "2": "授"}}}, {"id": "plan-0", "name": "１学期 中間考査", "slots": [{"date": "5月18日（月）", "period": 1, "subjects": {"g1": null, "g2": "物理基礎", "g3b": "文学国語", "g3r": "文学国語"}}, {"date": "5月18日（月）", "period": 2, "subjects": {"g1": null, "g2": "地理総合", "g3b": "世界史探究", "g3r": "世界史探究\n数学B"}}, {"date": "5月19日（火）", "period": 1, "subjects": {"g1": "公共", "g2": "文学国語", "g3b": "論理国語", "g3r": "論理国語"}}, {"date": "5月19日（火）", "period": 2, "subjects": {"g1": "化学基礎", "g2": "歴史総合", "g3b": "総合古典", "g3r": "生物\n物理\n化学"}}, {"date": "5月19日（火）", "period": 3, "subjects": {"g1": null, "g2": null, "g3b": "生物\n化学", "g3r": null}}, {"date": "5月20日（水）", "period": 1, "subjects": {"g1": "数学ⅠA", "g2": "論理国語", "g3b": "英語ＣⅢ", "g3r": "英語ＣⅢ"}}, {"date": "5月20日（水）", "period": 2, "subjects": {"g1": null, "g2": "生物基礎", "g3b": "数学理解（文）", "g3r": "日本史探究（理）"}}, {"date": "5月21日（木）", "period": 1, "subjects": {"g1": "英語ＣⅠ", "g2": "数学Ⅱ", "g3b": "政治経済", "g3r": "政治経済"}}, {"date": "5月21日（木）", "period": 2, "subjects": {"g1": "現代の国語\n言語文化", "g2": "英語CⅡ", "g3b": "日本史探究（文）", "g3r": "数学ⅢC\n数学理解"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {}}, {"id": "plan-1", "name": "１学期 期末考査", "slots": [{"date": "7月7日（火）", "period": 1, "subjects": {"g1": "論理表現Ⅰ", "g2": "英語ＣⅡ", "g3b": "日本史探究（文）", "g3r": "数学ⅢＣ\n数学理解"}}, {"date": "7月7日（火）", "period": 2, "subjects": {"g1": "情報Ⅰ", "g2": "家庭総合", "g3b": "英語ＣⅢ", "g3r": "英語ＣⅢ"}}, {"date": "7月7日（火）", "period": 3, "subjects": {"g1": null, "g2": "生物基礎", "g3b": "数学理解（文）\n保育基礎\n実用英語", "g3r": "日本史探究（理）\n保育基礎\n実用英語"}}, {"date": "7月8日（水）", "period": 1, "subjects": {"g1": "現代の国語\n言語文化", "g2": "数学Ⅱ", "g3b": "文学国語", "g3r": "文学国語"}}, {"date": "7月8日（水）", "period": 2, "subjects": {"g1": "英語ＣⅠ", "g2": "保健", "g3b": "総合古典", "g3r": "生物\n物理\n化学"}}, {"date": "7月8日（水）", "period": 3, "subjects": {"g1": "家庭総合", "g2": "文学国語", "g3b": "生物\n化学", "g3r": null}}, {"date": "7月9日（木）", "period": 1, "subjects": {"g1": "数学ⅠA", "g2": "論理国語", "g3b": "論理国語", "g3r": "論理国語"}}, {"date": "7月9日（木）", "period": 2, "subjects": {"g1": "公共", "g2": "地理総合", "g3b": "世界史探究\nフードデザイン", "g3r": "世界史探究\n数学B\nフードデザイン"}}, {"date": "7月10日（金）", "period": 1, "subjects": {"g1": "保健", "g2": "物理基礎", "g3b": "論理表現Ⅱ", "g3r": "論理表現Ⅱ"}}, {"date": "7月10日（金）", "period": 2, "subjects": {"g1": "化学基礎", "g2": "歴史総合", "g3b": "政治経済", "g3r": "政治経済"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {}}, {"id": "plan-3", "name": "２学期 期末考査", "slots": [{"date": "12月8日（火）", "period": 1, "subjects": {"g1": "保健", "g2": "文学国語", "g3b": "英語ＣⅢ", "g3r": "英語ＣⅢ"}}, {"date": "12月8日（火）", "period": 2, "subjects": {"g1": "論理表現Ⅰ", "g2": "保健", "g3b": "総合古典", "g3r": "数学ⅢＣ\n数学理解"}}, {"date": "12月8日（火）", "period": 3, "subjects": {"g1": null, "g2": "生物基礎", "g3b": "数学理解（文）\n保育基礎\n実用英語", "g3r": "日本史探究（理）\n保育基礎\n実用英語"}}, {"date": "12月9日（水）", "period": 1, "subjects": {"g1": "化学基礎", "g2": "家庭総合", "g3b": "文学国語", "g3r": "文学国語"}}, {"date": "12月9日（水）", "period": 2, "subjects": {"g1": "現代の国語\n言語文化", "g2": "歴史総合", "g3b": "日本史探究（文）", "g3r": "生物\n物理\n化学"}}, {"date": "12月9日（水）", "period": 3, "subjects": {"g1": "家庭総合", "g2": "物理基礎", "g3b": "生物\n化学", "g3r": null}}, {"date": "12月10日（木）", "period": 1, "subjects": {"g1": "英語ＣⅠ", "g2": "論理国語", "g3b": "論理国語", "g3r": "論理国語"}}, {"date": "12月10日（木）", "period": 2, "subjects": {"g1": "数学ⅠＡ", "g2": "地理総合", "g3b": "世界史探究\nフードデザイン", "g3r": "世界史探究\n数学B\nフードデザイン"}}, {"date": "12月11日（金）", "period": 1, "subjects": {"g1": "情報Ⅰ", "g2": "英語ＣⅡ", "g3b": "論理表現Ⅱ", "g3r": "論理表現Ⅱ"}}, {"date": "12月11日（金）", "period": 2, "subjects": {"g1": "公共", "g2": "数学Ⅱ", "g3b": "政治経済", "g3r": "政治経済"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {}}, {"id": "plan-4", "name": "３学期 学年末考査（３年）", "slots": [{"date": "1月26日（火）", "period": 1, "subjects": {"g3b": "論理国語", "g3r": "論理国語"}}, {"date": "1月26日（火）", "period": 2, "subjects": {"g3b": "数学理解（文）\n保育基礎\n実用英語", "g3r": "日本史探究（理）\n保育基礎\n実用英語"}}, {"date": "1月27日（水）", "period": 1, "subjects": {"g3b": "英語ＣⅢ", "g3r": "英語ＣⅢ"}}, {"date": "1月27日（水）", "period": 2, "subjects": {"g3b": "政治経済", "g3r": "政治経済"}}, {"date": "1月27日（水）", "period": 3, "subjects": {"g3b": "世界史探究\nフードデザイン", "g3r": "世界史探究\n数学B\nフードデザイン"}}, {"date": "1月28日（木）", "period": 1, "subjects": {"g3b": "文学国語", "g3r": "文学国語"}}, {"date": "1月28日（木）", "period": 2, "subjects": {"g3b": "総合古典", "g3r": "生物\n物理\n化学"}}, {"date": "1月28日（木）", "period": 3, "subjects": {"g3b": "生物\n化学", "g3r": null}}, {"date": "1月29日（金）", "period": 1, "subjects": {"g3b": "論理表現Ⅱ", "g3r": "論理表現Ⅱ"}}, {"date": "1月29日（金）", "period": 2, "subjects": {"g3b": "日本史探究（文）", "g3r": "数学ⅢＣ\n数学理解"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {}}, {"id": "plan-5", "name": "３学期 学年末考査（１・２年）", "slots": [{"date": "2月18日（木）", "period": 1, "subjects": {"g1": "論理表現Ⅰ", "g2": "文学国語"}}, {"date": "2月18日（木）", "period": 2, "subjects": {"g1": "化学基礎", "g2": "英語ＣⅡ"}}, {"date": "2月18日（木）", "period": 3, "subjects": {"g1": "情報Ⅰ", "g2": "物理基礎"}}, {"date": "2月19日（金）", "period": 1, "subjects": {"g1": "現代の国語\n言語文化", "g2": "家庭総合"}}, {"date": "2月19日（金）", "period": 2, "subjects": {"g1": "公共", "g2": "生物基礎"}}, {"date": "2月19日（金）", "period": 3, "subjects": {"g1": null, "g2": "論理国語"}}, {"date": "2月22日（月）", "period": 1, "subjects": {"g1": "保健", "g2": "歴史総合"}}, {"date": "2月22日（月）", "period": 2, "subjects": {"g1": "英語ＣⅠ", "g2": "数学Ⅱ"}}, {"date": "2月24日（水）", "period": 1, "subjects": {"g1": "家庭総合", "g2": "地理総合"}}, {"date": "2月24日（水）", "period": 2, "subjects": {"g1": "数学ⅠＡ", "g2": "保健"}}], "teachers": [{"name": "久保田　佳代子", "role": "1副担", "prev": 6}, {"name": "寺嶋　亮人", "role": "１－３", "prev": 10}, {"name": "松井　和彦", "role": "３－２", "prev": 9}, {"name": "後藤　健史", "role": "１年主", "prev": 13}, {"name": "新屋　広晃", "role": "１－４", "prev": 8}, {"name": "福島　巌", "role": "２－３", "prev": 9}, {"name": "千葉　淳裕", "role": "教務主", "prev": 10}, {"name": "西村　尚輝", "role": "２－１", "prev": 10}, {"name": "東原　大地", "role": "生徒主", "prev": 11}, {"name": "古澤　千晴", "role": "３－１", "prev": 10}, {"name": "土居　晶子", "role": "１－１", "prev": 9}, {"name": "藤後　浩司", "role": "２－５", "prev": 9}, {"name": "大塚　実奈", "role": "１－２", "prev": 12}, {"name": "川端　孝樹", "role": "３－３", "prev": 11}, {"name": "野木　悟志", "role": "３年主", "prev": 9}, {"name": "橋本　健二", "role": "２－２", "prev": 9}, {"name": "竹石　七瀬", "role": "２副担", "prev": 12}, {"name": "三輪　恭子", "role": "３副担", "prev": 8}, {"name": "白根　裕志", "role": "進路主", "prev": 11}, {"name": "須藤　純子", "role": "３副担", "prev": 10}, {"name": "髙橋　久美", "role": "２副担", "prev": 10}, {"name": "高橋　昌美", "role": "３－４", "prev": 10}, {"name": "仲川　凛彩", "role": "１副担", "prev": 10}, {"name": "斉藤　徳美", "role": "１－５", "prev": 11}, {"name": "星野　小夜子", "role": "２－４", "prev": 10}, {"name": "會田　泰之", "role": "２年主", "prev": 12}], "prefill": {}}]}</script>
 
@@ -1549,7 +1557,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV75';
+const LS_KEY='examSupervisorV76';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1558,6 +1566,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s75=JSON.parse(localStorage.getItem('examSupervisorV75')); if(s75&&s75.years&&s75.years[s75.currentYear]) return normalizeState(s75); }catch(e){}
   try{ const s74=JSON.parse(localStorage.getItem('examSupervisorV74')); if(s74&&s74.years&&s74.years[s74.currentYear]) return normalizeState(s74); }catch(e){}
   try{ const s73=JSON.parse(localStorage.getItem('examSupervisorV73')); if(s73&&s73.years&&s73.years[s73.currentYear]) return normalizeState(s73); }catch(e){}
   try{ const s72=JSON.parse(localStorage.getItem('examSupervisorV72')); if(s72&&s72.years&&s72.years[s72.currentYear]) return normalizeState(s72); }catch(e){}
@@ -1641,6 +1650,7 @@ let currentView='home';
 const BASIC_VIEWS=['plan','rooms','teachers','settings','year'];
 let examStep=1;
 let planExamId=null;
+let calExamId=null, calY=2026, calM=4, calSel={};
 let stampMark=null;
 let teachersDirty=false, teachersDirtyYear=null, roomsDirty=false, roomsDirtyYear=null, settingsDirty=false, settingsDirtyYear=null, planDirty=false, planDirtyYear=null;
 let newRowSeq=0;
@@ -2341,7 +2351,7 @@ function renderPlan(){
     });
     h+='<tr><th class="rowlab"></th>';
     exam.slots.forEach(function(sl,si){ h+='<td style="text-align:center"><button class="danger slot-del" data-exam="'+exam.id+'" data-si="'+si+'">削除</button></td>'; });
-    h+='</tr></table></div><p><button class="slot-add" data-exam="'+exam.id+'">コマを追加</button> <span class="small">セルをクリックして直接入力できます（1行に1科目、授業は「月①」の形で入力）。Excelで科目の範囲だけをコピーして、貼り付けたい左上のセルに貼ると、そのまま表に入ります。コマの追加・削除をすると、その考査の割当はクリアされます（事前記入は可能な範囲で引き継ぎます）。</span></p></div>';
+    h+='</tr></table></div><p><button class="cal-open" data-exam="'+exam.id+'">日程をカレンダーで設定</button> <button class="slot-add" data-exam="'+exam.id+'">コマを追加</button> <span class="small">セルをクリックして直接入力できます（1行に1科目、授業は「月①」の形で入力）。Excelで科目の範囲だけをコピーして、貼り付けたい左上のセルに貼ると、そのまま表に入ります。コマの追加・削除をすると、その考査の割当はクリアされます（事前記入は可能な範囲で引き継ぎます）。</span></p></div>';
   });
   if(!y.exams.length) h='<p class="small">考査がありません。下から追加するか、年間計画Excelを取り込んでください。</p>';
   area.innerHTML=h;
@@ -2365,6 +2375,12 @@ function renderPlan(){
       const last=ex.slots[ex.slots.length-1];
       ex.slots.push({ date:last?last.date:'', period:last?(last.period||1):1, subjects:{}, keep:true });
       st.assignments={}; st.mobilized={}; saveState(); render();
+    });
+  });
+  area.querySelectorAll('.cal-open').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); return; }
+      openCalModal(b.dataset.exam);
     });
   });
   area.querySelectorAll('.slot-del').forEach(function(b){
@@ -2403,6 +2419,64 @@ $('planExamSel').addEventListener('change',function(){
   if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); this.value=planExamId; return; }
   planExamId=this.value; render();
 });
+function examDefaultMonth(name){
+  const n=fw2hw(String(name||'')).replace(/\s/g,''); const yr=parseInt(state.currentYear,10)||2026;
+  if(n.indexOf('学年末')>=0){ if(n.indexOf('1・2年')>=0) return {y:yr+1,m:2}; return {y:yr+1,m:1}; }
+  if(n.indexOf('1学期')>=0&&n.indexOf('中間')>=0) return {y:yr,m:5};
+  if(n.indexOf('1学期')>=0&&n.indexOf('期末')>=0) return {y:yr,m:7};
+  if(n.indexOf('2学期')>=0&&n.indexOf('中間')>=0) return {y:yr,m:10};
+  if(n.indexOf('2学期')>=0&&n.indexOf('期末')>=0) return {y:yr,m:12};
+  return {y:yr,m:4};
+}
+function slotDateToYMD(dateStr){
+  const m=String(dateStr||'').match(/(\d+)月(\d+)日/); if(!m) return null;
+  const mo=parseInt(m[1],10), da=parseInt(m[2],10); const yr=parseInt(state.currentYear,10)||2026;
+  return { y: mo>=4?yr:yr+1, m:mo, d:da };
+}
+function dateLabel(y,m,d){ const wd=['日','月','火','水','木','金','土']; return m+'月'+d+'日（'+wd[new Date(y,m-1,d).getDay()]+'）'; }
+function calKey(y,m,d){ return y+'-'+m+'-'+d; }
+function openCalModal(examId){
+  const y=curYear(); const ex=y.exams.find(function(e){ return e.id===examId; }); if(!ex) return;
+  const st=examStateOf(y,ex.id); if(st.confirmed){ alert('確定済みの考査です。先に確定解除してください。'); return; }
+  calExamId=examId; calSel={};
+  let init=null;
+  (ex.slots||[]).forEach(function(sl){ const pp=slotDateToYMD(sl.date); if(pp){ calSel[calKey(pp.y,pp.m,pp.d)]=true; if(!init) init=pp; } });
+  const start=init||examDefaultMonth(ex.name); calY=start.y; calM=start.m;
+  $('calTitle').textContent='日程の設定：'+ex.name;
+  $('calModal').classList.add('open'); renderCal();
+}
+function renderCal(){
+  $('calYm').textContent=calY+'年'+calM+'月';
+  const grid=$('calGrid'); const wd=['日','月','火','水','木','金','土'];
+  let h=wd.map(function(w2){ return '<div class="cal-dow">'+w2+'</div>'; }).join('');
+  const first=new Date(calY,calM-1,1).getDay(); const days=new Date(calY,calM,0).getDate();
+  for(let i=0;i<first;i++) h+='<div></div>';
+  for(let dd=1;dd<=days;dd++){ const k=calKey(calY,calM,dd); h+='<button type="button" class="cal-day'+(calSel[k]?' sel':'')+'" data-k="'+k+'">'+dd+'</button>'; }
+  grid.innerHTML=h;
+  grid.querySelectorAll('.cal-day').forEach(function(b){ b.addEventListener('click',function(){ const k=b.dataset.k; if(calSel[k]) delete calSel[k]; else calSel[k]=true; renderCal(); }); });
+  const keys=Object.keys(calSel).sort();
+  $('calInfo').textContent=keys.length?('選択中：'+keys.length+'日（'+keys.map(function(k){ const pp=k.split('-'); return pp[1]+'月'+pp[2]+'日'; }).join('、')+'）→ '+keys.length*4+'コマ'):'選択中：0日';
+}
+function applyCal(){
+  const y=curYear(); const ex=y.exams.find(function(e){ return e.id===calExamId; }); if(!ex) return;
+  const keys=Object.keys(calSel).sort(function(a,b){ const pa=a.split('-').map(Number), pb=b.split('-').map(Number); return pa[0]-pb[0]||pa[1]-pb[1]||pa[2]-pb[2]; });
+  if(!keys.length){ alert('日付を1日以上選んでください'); return; }
+  const st=examStateOf(y,ex.id);
+  const oldByKey={};
+  (ex.slots||[]).forEach(function(sl){ oldByKey[sl.date+'|'+sl.period]={subjects:sl.subjects}; });
+  const newSlots=[]; const newIndex={};
+  keys.forEach(function(k){ const pp=k.split('-').map(Number); const label=dateLabel(pp[0],pp[1],pp[2]);
+    for(let per=1;per<=4;per++){ const key=label+'|'+per; const old=oldByKey[key]; newIndex[key]=newSlots.length; newSlots.push({date:label, period:per, subjects: old?deepCopy(old.subjects||{}):{}, keep:true}); } });
+  const np={};
+  Object.keys(st.prefill||{}).forEach(function(ti){ const nm={}; Object.keys(st.prefill[ti]).forEach(function(siStr){ const sl=ex.slots[parseInt(siStr,10)]; if(!sl) return; const nk=newIndex[sl.date+'|'+sl.period]; if(nk!=null) nm[String(nk)]=st.prefill[ti][siStr]; }); if(Object.keys(nm).length) np[ti]=nm; });
+  ex.slots=newSlots; st.prefill=np; st.assignments={}; st.mobilized={};
+  $('calModal').classList.remove('open');
+  saveState(); render();
+}
+$('calPrev').addEventListener('click',function(){ calM--; if(calM<1){ calM=12; calY--; } renderCal(); });
+$('calNext').addEventListener('click',function(){ calM++; if(calM>12){ calM=1; calY++; } renderCal(); });
+$('calCancel').addEventListener('click',function(){ $('calModal').classList.remove('open'); });
+$('calApply').addEventListener('click',applyCal);
 $('teacherMasterTable').addEventListener('paste',teachersPaste);
 $('masterTable').addEventListener('paste',roomsPaste);
 // ---------- rooms master ----------
