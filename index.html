@@ -107,14 +107,14 @@ td.sup{cursor:pointer;background:#e8f3e8;min-width:110px}
 td.sup.none{background:#fdecea;cursor:pointer}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
 .modal.open{display:flex}
-.modal .box{background:#fff;border-radius:10px;padding:16px;max-width:92vw;max-height:85vh;overflow:auto;min-width:280px;border-top:5px solid #1f4e79}
+.modal .box{background:#fff;border-radius:10px;padding:16px;width:min(92vw,480px);max-height:85vh;overflow:auto;border-top:5px solid #1f4e79}
 .modal .box h3{color:#1f4e79}
-.modal .box h3{margin:0 0 10px;font-size:15px}
-.modal .opt{display:block;width:100%;text-align:left;margin:4px 0}
-.modal.big .box{min-width:min(92vw,540px);padding:28px 26px}
+.modal .box h3{margin:0 0 10px;font-size:15px;text-align:center}
+.modal .opt{display:block;width:fit-content;max-width:100%;text-align:center;margin:6px auto;padding:8px 20px}
+.modal.big .box{width:min(94vw,600px);padding:28px 26px}
 .modal.big .box h3{font-size:22px;margin-bottom:16px}
-.modal.big .opt{font-size:18px;padding:16px 14px;margin:8px 0}
-.modal.big #modalCancel{font-size:16px;padding:12px 14px;margin-top:8px}
+.modal.big .opt{font-size:18px;padding:14px 26px;margin:8px auto}
+.modal.big #modalCancel{font-size:16px;padding:12px 22px;margin-top:8px}
 .wizmodal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:40}
 .wizmodal.open{display:flex;align-items:center;justify-content:center}
 .wizbox{background:#f4f6f8;border-radius:10px;width:min(96vw,1020px);height:min(94vh,920px);display:flex;flex-direction:column;padding:0;overflow:hidden}
@@ -138,7 +138,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
 #wizModal .estep .stepnav{display:none}
 .wizbody{flex:1;overflow:auto;padding:12px 14px}
 .wizfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-top:2px solid #1f4e79}
-.wizmodal .opt{display:block;width:100%;text-align:left;margin:6px 0;font-size:16px;padding:12px 14px}
+.wizmodal .opt{display:block;width:fit-content;max-width:100%;text-align:center;margin:8px auto;font-size:16px;padding:12px 22px}
 @media print{ .wizmodal{display:none!important} }
 @media (max-width:640px){
   .wizbox{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0}
@@ -153,7 +153,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
   .wizfoot button{font-size:16px;padding:12px 16px}
   .modal .box{min-width:0;width:94vw}
   .modal.big .box{min-width:0;width:96vw;padding:20px 16px}
-  .modal.big .opt{font-size:16px;padding:13px 12px}
+  .modal.big .opt{font-size:16px;padding:13px 20px}
   .modal.big .box h3{font-size:19px}
 }
 .modal-desc{font-size:15px;line-height:1.7;margin:0 0 12px}
@@ -161,7 +161,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .modal .opt.back2{background:#ef6c00;border-color:#ef6c00;color:#fff}
 .modal .opt.back1{background:#616161;border-color:#616161;color:#fff}
 .modal.startchoice .box{width:min(92vw,440px);padding:28px 22px 22px}
-.modal.startchoice .opt{display:block;width:100%;text-align:center;font-size:16px;padding:14px 10px;margin:10px 0;background:#2e75b6;border-color:#2e75b6;color:#fff;font-weight:bold;white-space:normal;line-height:1.5}
+.modal.startchoice .opt{display:block;width:fit-content;max-width:100%;text-align:center;font-size:16px;padding:14px 20px;margin:10px auto;background:#2e75b6;border-color:#2e75b6;color:#fff;font-weight:bold;white-space:normal;line-height:1.5}
 .modal.startchoice .modal-desc{font-size:14px;line-height:1.8}
 .modal .opt.go:hover,.modal .opt.back2:hover,.modal .opt.back1:hover{filter:brightness(1.1)}
 .scroll{overflow-x:auto}
@@ -1567,7 +1567,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV79';
+const LS_KEY='examSupervisorV80';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1576,6 +1576,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s79=JSON.parse(localStorage.getItem('examSupervisorV79')); if(s79&&s79.years&&s79.years[s79.currentYear]) return normalizeState(s79); }catch(e){}
   try{ const s78=JSON.parse(localStorage.getItem('examSupervisorV78')); if(s78&&s78.years&&s78.years[s78.currentYear]) return normalizeState(s78); }catch(e){}
   try{ const s77=JSON.parse(localStorage.getItem('examSupervisorV77')); if(s77&&s77.years&&s77.years[s77.currentYear]) return normalizeState(s77); }catch(e){}
   try{ const s76=JSON.parse(localStorage.getItem('examSupervisorV76')); if(s76&&s76.years&&s76.years[s76.currentYear]) return normalizeState(s76); }catch(e){}
