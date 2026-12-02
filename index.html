@@ -160,6 +160,9 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .modal .opt.go{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:bold}
 .modal .opt.back2{background:#ef6c00;border-color:#ef6c00;color:#fff}
 .modal .opt.back1{background:#616161;border-color:#616161;color:#fff}
+.modal.startchoice .box{width:min(92vw,440px);padding:28px 22px 22px}
+.modal.startchoice .opt{display:block;width:100%;text-align:center;font-size:16px;padding:14px 10px;margin:10px 0;background:#2e75b6;border-color:#2e75b6;color:#fff;font-weight:bold;white-space:normal;line-height:1.5}
+.modal.startchoice .modal-desc{font-size:14px;line-height:1.8}
 .modal .opt.go:hover,.modal .opt.back2:hover,.modal .opt.back1:hover{filter:brightness(1.1)}
 .scroll{overflow-x:auto}
 input[type=number]{width:64px;padding:4px}
@@ -1532,7 +1535,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV69';
+const LS_KEY='examSupervisorV70';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1541,6 +1544,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s69=JSON.parse(localStorage.getItem('examSupervisorV69')); if(s69&&s69.years&&s69.years[s69.currentYear]) return normalizeState(s69); }catch(e){}
   try{ const s68=JSON.parse(localStorage.getItem('examSupervisorV68')); if(s68&&s68.years&&s68.years[s68.currentYear]) return normalizeState(s68); }catch(e){}
   try{ const s67=JSON.parse(localStorage.getItem('examSupervisorV67')); if(s67&&s67.years&&s67.years[s67.currentYear]) return normalizeState(s67); }catch(e){}
   try{ const s66=JSON.parse(localStorage.getItem('examSupervisorV66')); if(s66&&s66.years&&s66.years[s66.currentYear]) return normalizeState(s66); }catch(e){}
@@ -1991,9 +1995,10 @@ function refreshBackupWarn(){ const el=$('backupWarn'); if(el) el.style.display=
 let startPickPending=false;
 window.addEventListener('focus',function(){ if(startPickPending){ startPickPending=false; setTimeout(function(){ if(!yearChosen&&!$('modal').classList.contains('open')&&!$('yearModal').classList.contains('open')) openStartChoiceModal(); },400); } });
 function openStartChoiceModal(){
+  $('modal').classList.add('startchoice');
   openModal('作業の始め方を選んでください',[
     {label:'読み込ませずに作業する（1学期中間考査の作成・システム的作業）', cls:'', fn:function(){}},
-    {label:'バックアップを読み込む（それ以外の考査の作成）', cls:'go', fn:function(){ startPickPending=true; $('backupFile').click(); }}
+    {label:'バックアップを読み込む（それ以外の考査の作成）', cls:'', fn:function(){ startPickPending=true; $('backupFile').click(); }}
   ],'1学期中間考査の作成以外は、原則として最新のバックアップを読み込んでから作業してください。読み込まずに作業するのは、1学期中間考査を作成する場合か、基本設定・年度管理などのシステム的な処理を行う場合だけです。',true);
 }
 function openForcedBackupModal(title,desc,allowLoad){
@@ -2413,7 +2418,7 @@ function openModal(title,opts,desc,sticky){
   });
   $('modal').classList.add('open');
 }
-function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); $('modalCancel').style.display=''; }
+function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); $('modal').classList.remove('startchoice'); $('modalCancel').style.display=''; }
 $('modalCancel').addEventListener('click',closeModal);
 function guardLocked(){
   const y=curYear(), exam=curExam(); if(!exam) return true;
