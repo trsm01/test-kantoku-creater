@@ -156,6 +156,9 @@ td.sup.none{background:#fdecea;cursor:pointer}
   .modal.big .opt{font-size:16px;padding:13px 20px}
   .modal.big .box h3{font-size:19px}
 }
+.setflex{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.setflex table{width:auto}
+.setflex th[colspan]{text-align:center;background:#1f4e79;color:#fff}
 .modal-desc{font-size:15px;line-height:1.7;margin:0 0 12px}
 .modal .opt.go{background:#2e7d32;border-color:#2e7d32;color:#fff;font-weight:bold}
 .modal .opt.back2{background:#ef6c00;border-color:#ef6c00;color:#fff}
@@ -363,20 +366,28 @@ input[type=file]{font-size:13px}
   <section id="view-settings" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
     <h3>① 教室・試験時間</h3>
-    <table style="width:auto">
+    <div class="setflex">
+    <table>
+      <tr><th colspan="2">教室</th></tr>
       <tr><th>1年のHR教室（カンマ区切り）</th><td><input type="text" id="setG1" size="42"></td></tr>
       <tr><th>2年のHR教室（カンマ区切り）</th><td><input type="text" id="setG2" size="42"></td></tr>
       <tr><th>3年のHR教室（カンマ区切り）</th><td><input type="text" id="setG3" size="42"></td></tr>
       <tr><th>その他の教室（カンマ区切り）</th><td><input type="text" id="setExtra" size="42"></td></tr>
-      <tr><th>試験時間【基本】（1時間目）</th><td><input type="text" id="setTimeP1" size="20"></td></tr>
-      <tr><th>試験時間【基本】（2時間目）</th><td><input type="text" id="setTimeP2" size="20"></td></tr>
-      <tr><th>試験時間【基本】（3時間目）</th><td><input type="text" id="setTimeP3" size="20"></td></tr>
-      <tr><th>試験時間【基本】（4時間目）</th><td><input type="text" id="setTimeP4" size="20"></td></tr>
-      <tr><th>試験時間【3学年末】（1時間目）</th><td><input type="text" id="setTimeG3P1" size="20"></td></tr>
-      <tr><th>試験時間【3学年末】（2時間目）</th><td><input type="text" id="setTimeG3P2" size="20"></td></tr>
-      <tr><th>試験時間【3学年末】（3時間目）</th><td><input type="text" id="setTimeG3P3" size="20"></td></tr>
-      <tr><th>試験時間【3学年末】（4時間目）</th><td><input type="text" id="setTimeG3P4" size="20"></td></tr>
     </table>
+    <table>
+      <tr><th colspan="2">試験時間</th></tr>
+      <tr><th colspan="2" style="text-align:left">【基本】</th></tr>
+      <tr><th>1時間目</th><td><input type="text" id="setTimeP1" size="20"></td></tr>
+      <tr><th>2時間目</th><td><input type="text" id="setTimeP2" size="20"></td></tr>
+      <tr><th>3時間目</th><td><input type="text" id="setTimeP3" size="20"></td></tr>
+      <tr><th>4時間目</th><td><input type="text" id="setTimeP4" size="20"></td></tr>
+      <tr><th colspan="2" style="text-align:left">【3学年末】</th></tr>
+      <tr><th>1時間目</th><td><input type="text" id="setTimeG3P1" size="20"></td></tr>
+      <tr><th>2時間目</th><td><input type="text" id="setTimeG3P2" size="20"></td></tr>
+      <tr><th>3時間目</th><td><input type="text" id="setTimeG3P3" size="20"></td></tr>
+      <tr><th>4時間目</th><td><input type="text" id="setTimeG3P4" size="20"></td></tr>
+    </table>
+    </div>
     <div class="controls noprint">
       <button id="btnTplSettings">ひな型Excelをダウンロード</button>
       <span class="small">設定ひな型取込：</span>
@@ -1567,7 +1578,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV80';
+const LS_KEY='examSupervisorV81';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1576,6 +1587,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s80=JSON.parse(localStorage.getItem('examSupervisorV80')); if(s80&&s80.years&&s80.years[s80.currentYear]) return normalizeState(s80); }catch(e){}
   try{ const s79=JSON.parse(localStorage.getItem('examSupervisorV79')); if(s79&&s79.years&&s79.years[s79.currentYear]) return normalizeState(s79); }catch(e){}
   try{ const s78=JSON.parse(localStorage.getItem('examSupervisorV78')); if(s78&&s78.years&&s78.years[s78.currentYear]) return normalizeState(s78); }catch(e){}
   try{ const s77=JSON.parse(localStorage.getItem('examSupervisorV77')); if(s77&&s77.years&&s77.years[s77.currentYear]) return normalizeState(s77); }catch(e){}
