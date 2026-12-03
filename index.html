@@ -1594,7 +1594,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV84';
+const LS_KEY='examSupervisorV85';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1603,6 +1603,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s84=JSON.parse(localStorage.getItem('examSupervisorV84')); if(s84&&s84.years&&s84.years[s84.currentYear]) return normalizeState(s84); }catch(e){}
   try{ const s83=JSON.parse(localStorage.getItem('examSupervisorV83')); if(s83&&s83.years&&s83.years[s83.currentYear]) return normalizeState(s83); }catch(e){}
   try{ const s82=JSON.parse(localStorage.getItem('examSupervisorV82')); if(s82&&s82.years&&s82.years[s82.currentYear]) return normalizeState(s82); }catch(e){}
   try{ const s81=JSON.parse(localStorage.getItem('examSupervisorV81')); if(s81&&s81.years&&s81.years[s81.currentYear]) return normalizeState(s81); }catch(e){}
@@ -2348,6 +2349,7 @@ function teachersPaste(e){
     });
   });
   markTeachersDirty();
+  refreshGradeRoleOptions();
   const m=$('updTeachersMsg'); if(m) m.textContent='貼り付けました（'+grid.length+'行）。「更新」を押すと反映されます。'+(bad.length?' 選択肢にないため入れなかった値：'+bad.join('、'):'');
 }
 function roomsPaste(e){
@@ -2657,6 +2659,22 @@ function renderRooms(){
   $('masterTable').querySelectorAll('tr').forEach(function(tr,idx){ if(idx===0) return; wireRoomRow(tr); wireRoomCell(tr); });
 }
 function optList(list,cur){ return '<option value=""></option>'+list.map(function(o){ return '<option value="'+esc(o)+'"'+(o===cur?' selected':'')+'>'+esc(o)+'</option>'; }).join(''); }
+const MULTI_ROLES={'1学年副担任':1,'2学年副担任':1,'3学年副担任':1,'学年外':1};
+function isUniqueRole(r){ return !!r&&!MULTI_ROLES[r]; }
+function gradeRoleOptions(cur,taken){
+  const list=GRADE_ROLES.filter(function(r){ return !taken[r]||r===cur; });
+  return optList(list,cur||'');
+}
+function takenRolesFromTeachers(y,exceptTi){
+  const set={}; (y.teachers||[]).forEach(function(t,ti){ if(ti!==exceptTi&&isUniqueRole(t.gradeRole)) set[t.gradeRole]=1; }); return set;
+}
+function refreshGradeRoleOptions(){
+  const sels=[...document.querySelectorAll('#teacherMasterTable select[data-f="gradeRole"]')];
+  sels.forEach(function(sel,idx){
+    const taken={}; sels.forEach(function(o,j){ if(j!==idx&&isUniqueRole(o.value)) taken[o.value]=1; });
+    const cur=sel.value; sel.innerHTML=gradeRoleOptions(cur,taken); sel.value=cur;
+  });
+}
 function markTeachersDirty(){ teachersDirty=true; teachersDirtyYear=state.currentYear; const m=$('updTeachersMsg'); if(m) m.textContent='未更新の変更があります'; }
 function wireTeacherRow(tr){
   if(!tr) return;
@@ -2665,6 +2683,7 @@ function wireTeacherRow(tr){
       if(el.dataset.f==='gradeRole'&&LEADER_DIVISION[el.value]){
         const dv=tr.querySelector('[data-f="division"]'); if(dv) dv.value=LEADER_DIVISION[el.value];
       }
+      if(el.dataset.f==='gradeRole') refreshGradeRoleOptions();
       markTeachersDirty();
     });
   });
@@ -2686,7 +2705,7 @@ function renderTeachers(){
     const t=y.teachers[ti];
     const gc=((gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'')+(gi.groupOf[ti]%2?' gt':'')).trim();
     h+='<tr><td class="'+gc+'"><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="'+esc(t.name)+'"></td>'
-      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+optList(GRADE_ROLES,t.gradeRole||'')+'</select></td>'
+      +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+gradeRoleOptions(t.gradeRole||'',takenRolesFromTeachers(y,ti))+'</select></td>'
       +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,t.division||'')+'</select></td>'
       +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,t.subject||'')+'</select></td>'
       +'<td class="'+gc+'"><button class="danger t-del" data-ti="'+ti+'">削除</button></td></tr>';
@@ -3077,8 +3096,9 @@ $('btnAddTeacher').addEventListener('click',function(){
   const ti='n'+newRowSeq;
   const tbl=$('teacherMasterTable'); if(!tbl) return;
   const tr=document.createElement('tr');
+  const takenNew={}; document.querySelectorAll('#teacherMasterTable select[data-f="gradeRole"]').forEach(function(o){ if(isUniqueRole(o.value)) takenNew[o.value]=1; });
   tr.innerHTML='<td><input type="text" class="t-in" data-ti="'+ti+'" data-f="name" value="新しい教員"></td>'
-    +'<td><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+optList(GRADE_ROLES,'')+'</select></td>'
+    +'<td><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+gradeRoleOptions('',takenNew)+'</select></td>'
     +'<td><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,'')+'</select></td>'
     +'<td><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,'')+'</select></td>'
     +'<td><button class="danger t-del" data-ti="'+ti+'">削除</button></td>';
