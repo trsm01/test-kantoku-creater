@@ -18,7 +18,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 button.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
 
 .homecards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;padding:24px 8px}
-.homecard{flex:1 1 260px;max-width:380px;min-height:150px;border-radius:14px;border:2px solid #1f4e79;background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;box-shadow:0 2px 8px rgba(31,78,121,.15)}
+.homecard{flex:1 1 260px;max-width:380px;min-height:150px;border-radius:14px;border:2px solid #1f4e79;background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:48px 20px 20px;box-shadow:0 2px 8px rgba(31,78,121,.15)}
 .homecard:hover{background:#eaf2fa}
 .homecard{position:relative}
 .stepnum{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#1f4e79;color:#fff;font-weight:bold;font-size:15px;flex:none}
@@ -32,7 +32,7 @@ button.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
 .step.done .stepnum{background:#2e7d32}
 .steparrow{color:#999}
 button.step{cursor:pointer;font:inherit;text-align:left}
-.homecard .hc-title{font-size:24px;font-weight:bold;color:#1f4e79}
+.homecard .hc-title{font-size:24px;font-weight:bold;color:#1f4e79;text-align:center;width:100%}
 .homecard .hc-sub{font-size:13px;color:#555}
 main{padding:12px 14px 30px}
 #printArea{display:none}
@@ -145,6 +145,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
   .wizbox h3{font-size:19px}
   .wizbody{font-size:15px}
   .wizmodal .opt{font-size:17px;padding:14px}
+  .homecard .hc-title{font-size:20px}
   .wizhead{flex-wrap:wrap}
   .wizhead .step{font-size:11px;padding:3px 8px 3px 3px;gap:4px}
   .wizhead .step .stepnum{width:19px;height:19px;font-size:11px}
@@ -1595,7 +1596,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV89';
+const LS_KEY='examSupervisorV90';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1604,6 +1605,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s89=JSON.parse(localStorage.getItem('examSupervisorV89')); if(s89&&s89.years&&s89.years[s89.currentYear]) return normalizeState(s89); }catch(e){}
   try{ const s88=JSON.parse(localStorage.getItem('examSupervisorV88')); if(s88&&s88.years&&s88.years[s88.currentYear]) return normalizeState(s88); }catch(e){}
   try{ const s87=JSON.parse(localStorage.getItem('examSupervisorV87')); if(s87&&s87.years&&s87.years[s87.currentYear]) return normalizeState(s87); }catch(e){}
   try{ const s86=JSON.parse(localStorage.getItem('examSupervisorV86')); if(s86&&s86.years&&s86.years[s86.currentYear]) return normalizeState(s86); }catch(e){}
@@ -2120,8 +2122,27 @@ function exportBackup(){
   setTimeout(function(){ URL.revokeObjectURL(a.href); },4000);
   markBackedUp();
 }
+let pendingBackupPayload=null;
 function applyBackup(payload){
   if(!payload||payload.app!=='exam-supervisor-backup'||!payload.state||!payload.state.years){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartReturn(); return; }
+  pendingBackupPayload=payload;
+  const years=Object.keys(payload.state.years);
+  const cy=payload.state.currentYear||years[0];
+  const y=payload.state.years[cy]||{teachers:[],exams:[]};
+  const confNames=(y.exams||[]).filter(function(e){ const st=(y.examStates||{})[e.id]; return st&&st.confirmed; }).map(function(e){ return e.name; });
+  const when=payload.savedAt?new Date(payload.savedAt):null;
+  const selYear=state.currentYear;
+  if(selYear&&cy&&String(selYear)!==String(cy)){
+    openModal('年度が違うバックアップです',[
+      {label:'やめる', cls:'go', fn:function(){ if(startPickPending) openStartReturn(); }},
+      {label:'それでも読み込む', fn:function(){ showBackupSummary(); }}
+    ],'選択中の年度は'+selYear+'年度ですが、このバックアップは'+cy+'年度のデータです。読み込んでも'+selYear+'年度の作業はできません。');
+    return;
+  }
+  showBackupSummary();
+}
+function showBackupSummary(){
+  const payload=pendingBackupPayload; if(!payload) return;
   const years=Object.keys(payload.state.years);
   const cy=payload.state.currentYear||years[0];
   const y=payload.state.years[cy]||{teachers:[],exams:[]};
@@ -3085,8 +3106,7 @@ function examTimetableReady(exam){
 function warnNoTimetable(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   openModal('年間計画で時間割が登録されていません',[
-    {label:'基本設定（年間計画）へ', cls:'go', fn:function(){ closeWizard(); currentView='basic'; render(); }},
-    {label:'閉じる', fn:function(){}}
+    {label:'基本設定（年間計画）へ', cls:'go', fn:function(){ closeWizard(); currentView='basic'; render(); }}
   ],'「'+exam.name+'」は、年間計画で時間割（日程と科目）が登録されていないため、監督表を作成できません。先に基本設定の年間計画で時間割を登録してください。');
 }
 function warnIfConfirmed(){
