@@ -110,7 +110,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
 .modal .box{background:#fff;border-radius:10px;padding:16px;width:min(92vw,480px);max-height:85vh;overflow:auto;border-top:5px solid #1f4e79}
 .modal .box h3{color:#1f4e79}
 .modal .box h3{margin:0 0 10px;font-size:15px;text-align:center}
-.modal .opt{display:block;width:fit-content;max-width:100%;text-align:center;margin:6px auto;padding:8px 20px}
+.modal .opt{display:block;width:fit-content;max-width:100%;white-space:nowrap;text-align:center;margin:6px auto;padding:8px 20px}
 .modal.big .box{width:min(94vw,600px);padding:28px 26px}
 .modal.big .box h3{font-size:22px;margin-bottom:16px}
 .modal.big .opt{font-size:18px;padding:14px 26px;margin:8px auto}
@@ -138,7 +138,7 @@ td.sup.none{background:#fdecea;cursor:pointer}
 #wizModal .estep .stepnav{display:none}
 .wizbody{flex:1;overflow:auto;padding:12px 14px}
 .wizfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#fff;border-top:2px solid #1f4e79}
-.wizmodal .opt{display:block;width:fit-content;max-width:100%;text-align:center;margin:8px auto;font-size:16px;padding:12px 22px}
+.wizmodal .opt{display:block;width:fit-content;max-width:100%;white-space:nowrap;text-align:center;margin:8px auto;font-size:16px;padding:12px 22px}
 @media print{ .wizmodal{display:none!important} }
 @media (max-width:640px){
   .wizbox{width:100vw;height:100vh;height:100dvh;border-radius:0;padding:0}
@@ -218,7 +218,7 @@ input[type=file]{font-size:13px}
     <div class="homecards">
       <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員一覧・年度管理</span></button>
       <button class="homecard" id="cardExam"><span class="stepnum">2</span><span class="hc-title">監督表作成</span><span class="hc-sub">事前記入・自動割当・確定</span></button>
-      <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">実動処理・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
+      <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">監督累計数の調整・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
     </div>
     <p style="text-align:center"><button id="btnBackupLoad">バックアップを読み込む</button> <button id="btnBackupSave">バックアップを保存する</button><input type="file" id="backupFile" accept=".json" style="display:none"></p>
@@ -291,9 +291,10 @@ input[type=file]{font-size:13px}
     </div>
   </section>
   <section id="view-post" class="view" style="display:none">
-    <h3>実動処理・確定解除</h3>
+    <h3>監督累計数の調整・確定解除</h3>
     <p><select id="postExamSelect" style="font-size:16px;padding:6px"></select></p>
-    <p id="postModeBtns"><button class="primary" id="btnPostMob">実動処理</button> <button class="danger" id="btnPostUnconfirm2">確定解除</button></p>
+    <p id="postModeBtns"><button class="primary" id="btnPostAdjust">監督累計数の調整</button> <button class="danger" id="btnPostUnconfirm2">確定解除</button></p>
+    <p id="postSubBtns" style="display:none"><button id="btnPostSubMob">待機等の実動処理</button> <button id="btnPostSubDel">監督実績の削除</button></p>
     <div id="postArea"></div>
     <p id="postActions"></p>
   </section>
@@ -1594,7 +1595,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV86';
+const LS_KEY='examSupervisorV89';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1603,6 +1604,9 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s88=JSON.parse(localStorage.getItem('examSupervisorV88')); if(s88&&s88.years&&s88.years[s88.currentYear]) return normalizeState(s88); }catch(e){}
+  try{ const s87=JSON.parse(localStorage.getItem('examSupervisorV87')); if(s87&&s87.years&&s87.years[s87.currentYear]) return normalizeState(s87); }catch(e){}
+  try{ const s86=JSON.parse(localStorage.getItem('examSupervisorV86')); if(s86&&s86.years&&s86.years[s86.currentYear]) return normalizeState(s86); }catch(e){}
   try{ const s85=JSON.parse(localStorage.getItem('examSupervisorV85')); if(s85&&s85.years&&s85.years[s85.currentYear]) return normalizeState(s85); }catch(e){}
   try{ const s84=JSON.parse(localStorage.getItem('examSupervisorV84')); if(s84&&s84.years&&s84.years[s84.currentYear]) return normalizeState(s84); }catch(e){}
   try{ const s83=JSON.parse(localStorage.getItem('examSupervisorV83')); if(s83&&s83.years&&s83.years[s83.currentYear]) return normalizeState(s83); }catch(e){}
@@ -2173,6 +2177,9 @@ function clearSettingsDirty(){ planDirty=false; planDirtyYear=null; roomsDirty=f
 let postExamId=null;
 let postMode=null;
 let postSel=null;
+let postSubMode='mob';
+let postDelTeacher=null;
+let postDelSel={};
 function renderPost(){
   const y=curYear();
   const conf=y.exams.filter(function(e){ return examStateOf(y,e.id).confirmed; });
@@ -2185,8 +2192,13 @@ function renderPost(){
   sel.value=postExamId;
   const exam=conf.filter(function(e){ return e.id===postExamId; })[0];
   const st=examStateOf(y,exam.id);
-  if(postMode==='mob') renderPostMob(y,exam,st);
-  else { $('postArea').innerHTML=''; $('postActions').innerHTML=''; }
+  const sub=$('postSubBtns');
+  if(postMode==='adjust'){
+    sub.style.display='';
+    $('btnPostSubMob').className=postSubMode==='mob'?'primary':'';
+    $('btnPostSubDel').className=postSubMode==='del'?'primary':'';
+    if(postSubMode==='del') renderPostDel(y,exam,st); else renderPostMob(y,exam,st);
+  } else { sub.style.display='none'; $('postArea').innerHTML=''; $('postActions').innerHTML=''; }
 }
 function renderPostMob(y,exam,st){
   const eObj=examForAssign(y,exam), teachers=eObj.teachers;
@@ -2217,7 +2229,7 @@ function renderPostMob(y,exam,st){
   $('postArea').querySelectorAll('td.postcell').forEach(function(td){
     td.addEventListener('click',function(){ const k=td.dataset.key; if(postSel[k]) delete postSel[k]; else postSel[k]=true; renderPost(); });
   });
-  $('postActions').innerHTML='<button class="primary" id="btnApplyMob">実動処理</button> <span class="small">選んだセルが実動として監督数に+1されます。実動済みのセルは、選択を外して「実動処理」を押すと取り消しになります。待機2は1日1回として自動で合計に数えるため、ここでは表示のみです。</span>';
+  $('postActions').innerHTML='<button class="primary" id="btnApplyMob">実動処理を反映する</button> <span class="small">選んだセルが実動として監督数に+1されます。実動済みのセルは、選択を外して「実動処理」を押すと取り消しになります。待機2は1日1回として自動で合計に数えるため、ここでは表示のみです。</span>';
   $('btnApplyMob').addEventListener('click',function(){ applyPostMob(y,exam,st); });
 }
 function applyPostMob(y,exam,st){
@@ -2237,6 +2249,65 @@ function applyPostMob(y,exam,st){
   });
   saveState(); postSel=null; render();
   if(changed) finishToHomeBackup('実動処理を行いました（'+changed+'件）'); else openModal('変更はありませんでした',[{label:'OK',cls:'go',fn:function(){}}]);
+}
+function teacherContribution(y,exam,st,ti){
+  const counts=computeCounts(examForAssign(y,exam), st.assignments||{});
+  const s=teacherStats(exam, st, ti, counts[ti]||0, 0);
+  return s.sup+s.rinji+s.shukko+s.kokakari+s.taiki2;
+}
+function renderPostDel(y,exam,st){
+  const eObj=examForAssign(y,exam);
+  const withAssign=[];
+  eObj.teachers.forEach(function(t,ti){
+    let n=0; exam.slots.forEach(function(sl,si){ const a=(st.assignments||{})[si]||{}; Object.keys(a).forEach(function(room){ if(a[room]===ti) n++; }); });
+    if(n>0) withAssign.push({ti:ti, n:n});
+  });
+  if(!withAssign.length){ $('postArea').innerHTML='<p class="small">この考査には監督の割当がありません。</p>'; $('postActions').innerHTML=''; return; }
+  if(!withAssign.some(function(x){ return x.ti===postDelTeacher; })) postDelTeacher=withAssign[0].ti;
+  const ti=postDelTeacher;
+  let h='<p>教員：<select id="postDelTeacherSel" style="font-size:16px;padding:6px">';
+  withAssign.forEach(function(x){ h+='<option value="'+x.ti+'"'+(x.ti===ti?' selected':'')+'>'+esc(eObj.teachers[x.ti].name)+'（'+x.n+'件）</option>'; });
+  h+='</select></p>';
+  h+='<div class="scroll"><table><tr><th></th><th>日付</th><th>時限</th><th>担当</th><th>備考</th></tr>';
+  exam.slots.forEach(function(sl,si){
+    const a=(st.assignments||{})[si]||{};
+    Object.keys(a).forEach(function(room){
+      if(a[room]!==ti) return;
+      const key=si+'|'+room;
+      const mob=(room==='待機1'||room==='会議室')&&isMobilized(st,ti,si);
+      h+='<tr><td><input type="checkbox" class="postdel-chk" data-key="'+esc(key)+'"'+(postDelSel[key]?' checked':'')+'></td><td>'+esc(sl.date)+'</td><td>'+sl.period+'限</td><td>'+esc(room)+'</td><td>'+(mob?'実動として計上済み':'')+'</td></tr>';
+    });
+  });
+  h+='</table></div>';
+  $('postArea').innerHTML=h;
+  $('postDelTeacherSel').addEventListener('change',function(){ postDelTeacher=parseInt(this.value,10); postDelSel={}; renderPost(); });
+  $('postArea').querySelectorAll('.postdel-chk').forEach(function(chk){
+    chk.addEventListener('change',function(){ if(chk.checked) postDelSel[chk.dataset.key]=true; else delete postDelSel[chk.dataset.key]; });
+  });
+  $('postActions').innerHTML='<button class="danger" id="btnApplyDel">選択した実績を削除する</button> <span class="small">当日休むなどして実際には監督に入らなかった分を選んでください。削除すると年度累計から差し引かれ、そのコマの担当は空欄になります。</span>';
+  $('btnApplyDel').addEventListener('click',function(){ applyPostDel(y,exam,st); });
+}
+function applyPostDel(y,exam,st){
+  const ti=postDelTeacher; if(typeof ti!=='number') return;
+  const keys=Object.keys(postDelSel);
+  if(!keys.length){ openModal('選択されていません',[{label:'OK',cls:'go',fn:function(){}}],'削除する実績にチェックを入れてください。'); return; }
+  const before=teacherContribution(y,exam,st,ti);
+  const sim=JSON.parse(JSON.stringify(st.assignments||{}));
+  keys.forEach(function(k){ const pr=k.split('|'); const si=pr[0], room=pr.slice(1).join('|'); if(sim[si]) delete sim[si][room]; });
+  const simSt={prefill:st.prefill, assignments:sim, mobilized:Object.assign({},st.mobilized||{})};
+  keys.forEach(function(k){ const pr=k.split('|'); const si=pr[0], room=pr.slice(1).join('|'); if(room==='待機1'||room==='会議室') delete simSt.mobilized[ti+':'+si]; });
+  const afterC=(function(){ const counts=computeCounts(examForAssign(y,exam), sim); const s2=teacherStats(exam, simSt, ti, counts[ti]||0, 0); return s2.sup+s2.rinji+s2.shukko+s2.kokakari+s2.taiki2; })();
+  const delta=afterC-before;
+  const tname=(y.teachers[ti]||{}).name||'';
+  openModal('監督実績の削除',[
+    {label:'削除する', cls:'go', fn:function(){
+      keys.forEach(function(k){ const pr=k.split('|'); const si=pr[0], room=pr.slice(1).join('|'); if(st.assignments[si]) delete st.assignments[si][room]; if((room==='待機1'||room==='会議室')&&st.mobilized) delete st.mobilized[ti+':'+si]; });
+      if(delta!==0){ const t=y.teachers[ti]; if(t) t.total=(t.total||0)+delta; if(st.snapshot&&st.snapshot.counts) st.snapshot.counts[ti]=(st.snapshot.counts[ti]||0)+delta; }
+      postDelSel={}; saveState();
+      if(!finishToHomeBackup('監督実績を削除しました')) render();
+    }},
+    {label:'やめる', fn:function(){}}
+  ], tname+'さんの監督実績を'+keys.length+'件削除します。年度累計は'+((y.teachers[ti]||{}).total||0)+' → '+(((y.teachers[ti]||{}).total||0)+delta)+'になります。');
 }
 function resetExamWork(y,exam){
   const st=examStateOf(y,exam.id); if(st.confirmed) return;
@@ -2767,10 +2838,11 @@ function openModal(title,opts,desc,sticky){
 }
 function equalizeBtns(list){
   const btns=(list||[]).filter(Boolean);
-  btns.forEach(function(b){ b.style.width=''; });
   if(btns.length<2) return;
+  btns.forEach(function(b){ b.style.width='max-content'; });
   let mx=0; btns.forEach(function(b){ mx=Math.max(mx,b.offsetWidth); });
-  if(mx>0) btns.forEach(function(b){ b.style.width=mx+'px'; });
+  if(mx>0) btns.forEach(function(b){ b.style.width=(mx+16)+'px'; });
+  else btns.forEach(function(b){ b.style.width=''; });
 }
 function closeModal(){ $('modal').classList.remove('open'); $('modal').classList.remove('big'); $('modal').classList.remove('startchoice'); $('modalCancel').style.display=''; }
 $('modalCancel').addEventListener('click',closeModal);
@@ -2957,7 +3029,7 @@ $('wizBack').addEventListener('click',function(){
 $('wizNext').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
-  if(wizStage==='select'){ if(st.confirmed){ warnIfConfirmed(); return; } setWizStage('method'); }
+  if(wizStage==='select'){ if(!examTimetableReady(curExam())){ warnNoTimetable(); return; } if(st.confirmed){ warnIfConfirmed(); return; } setWizStage('method'); }
   else if(wizStage==='method') setWizStage('input');
   else if(wizStage==='excel') setWizStage('assign');
   else if(wizStage==='input') setWizStage('assign');
@@ -2988,7 +3060,7 @@ $('btnConfirm').addEventListener('click',function(){
   if(st.confirmed){ if(confirm('確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); saveState(); finishToHomeBackup('確定を解除しました'); } }
   else { if(confirm('この考査を確定しますか？（今回分が年度累計に加算され、表はロックされます）')){ confirmExam(y,exam.id); saveState(); finishToHomeBackup('確定しました'); } }
 });
-$('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); warnIfConfirmed(); });
+$('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); if(!examTimetableReady(curExam())) warnNoTimetable(); else warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){
   if(b.dataset.basic==='plan'){ openPlanFlow(); return; }
   clearSettingsDirty(); currentView=b.dataset.basic; render();
@@ -3006,13 +3078,24 @@ function resumeWipExam(y,exam){
   const st=examStateOf(y,exam.id);
   openWizard(Object.keys(st.assignments||{}).length?'check':'input');
 }
+function examTimetableReady(exam){
+  if(!exam||!exam.slots||!exam.slots.length) return false;
+  return exam.slots.some(function(sl){ const sb=sl.subjects||{}; return ['g1','g2','g3b','g3r'].some(function(f){ return splitSubjects(sb[f]).some(function(t){ return !isJugyoToken(t); }); }); });
+}
+function warnNoTimetable(){
+  const y=curYear(), exam=curExam(); if(!exam) return;
+  openModal('年間計画で時間割が登録されていません',[
+    {label:'基本設定（年間計画）へ', cls:'go', fn:function(){ closeWizard(); currentView='basic'; render(); }},
+    {label:'閉じる', fn:function(){}}
+  ],'「'+exam.name+'」は、年間計画で時間割（日程と科目）が登録されていないため、監督表を作成できません。先に基本設定の年間計画で時間割を登録してください。');
+}
 function warnIfConfirmed(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   if(!examStateOf(y,exam.id).confirmed) return;
   openModal('選択した考査は確定済みです',[
-    {label:'実動処理・確定解除へ', cls:'go', fn:function(){ if(wizOpen){ wizOpen=false; $('wizModal').classList.remove('open'); detachWizard(); } postExamId=exam.id; postMode=null; postSel=null; currentView='post'; render(); }},
+    {label:'監督累計数の調整・確定解除へ', cls:'go', fn:function(){ if(wizOpen){ wizOpen=false; $('wizModal').classList.remove('open'); detachWizard(); } postExamId=exam.id; postMode=null; postSel=null; currentView='post'; render(); }},
     {label:'閉じる', cls:'', fn:function(){}}
-  ],'この考査は確定済みのため、監督表作成の画面では作業できません。再編集を行う場合は「実動処理・確定解除」から確定解除を行ってください。');
+  ],'この考査は確定済みのため、監督表作成の画面では作業できません。再編集を行う場合は「監督累計数の調整・確定解除」から確定解除を行ってください。');
 }
 function openWipPopup(){
   const y=curYear();
@@ -3051,7 +3134,7 @@ $('cardExam').addEventListener('click',function(){
 document.querySelectorAll('[data-go]').forEach(function(b){ b.addEventListener('click',function(){ const g=parseInt(b.dataset.go,10)||1; if(wizOpen){ setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); return; } examStep=g; render(); }); });
 $('examSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; if(wizOpen){ setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); return; } if(g===3){ openAssignModal(); return; } examStep=g; render(); } });
 $('wizSteps').addEventListener('click',function(e){ const b=e.target&&e.target.closest?e.target.closest('[data-go]'):null; if(b){ const g=parseInt(b.dataset.go,10)||1; setWizStage({1:'select',2:'input',3:'assign',4:'check',5:'confirm'}[g]||'select'); } });
-$('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; postExamId=null; currentView='post'; render(); });
+$('cardPost').addEventListener('click',function(){ postMode=null; postSel=null; postSubMode='mob'; postDelSel={}; postDelTeacher=null; postExamId=null; currentView='post'; render(); });
 $('cardTotals').addEventListener('click',function(){ totalsEdit=false; currentView='totals'; render(); });
 $('btnBackupSave').addEventListener('click',exportBackup);
 $('btnBackupSave2').addEventListener('click',exportBackup);
@@ -3063,8 +3146,10 @@ $('backupFile').addEventListener('change',function(){
   r.onload=function(){ try{ applyBackup(JSON.parse(String(r.result||''))); }catch(e){ alert('バックアップファイルとして読み込めませんでした'); if(startPickPending) openStartReturn(); } };
   r.readAsText(f);
 });
-$('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; render(); });
-$('btnPostMob').addEventListener('click',function(){ postMode='mob'; postSel=null; render(); });
+$('postExamSelect').addEventListener('change',function(){ postExamId=this.value; postMode=null; postSel=null; postSubMode='mob'; postDelSel={}; postDelTeacher=null; render(); });
+$('btnPostAdjust').addEventListener('click',function(){ postMode='adjust'; postSubMode='mob'; postSel=null; render(); });
+$('btnPostSubMob').addEventListener('click',function(){ postSubMode='mob'; postSel=null; render(); });
+$('btnPostSubDel').addEventListener('click',function(){ postSubMode='del'; postDelSel={}; render(); });
 $('btnPostUnconfirm2').addEventListener('click',function(){
   const y=curYear(); const exam=y.exams.find(function(e){ return e.id===postExamId; }); if(!exam) return;
   if(confirm('「'+exam.name+'」の確定を解除しますか？（年度累計から今回分を引きます）')){ unconfirmExam(y,exam.id); state.currentExamId=exam.id; saveState(); postMode=null; postSel=null; if(!finishToHomeBackup('確定を解除しました')){ currentView='exam'; examStep=1; render(); } }
