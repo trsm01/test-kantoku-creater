@@ -1594,7 +1594,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV85';
+const LS_KEY='examSupervisorV86';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1603,6 +1603,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s85=JSON.parse(localStorage.getItem('examSupervisorV85')); if(s85&&s85.years&&s85.years[s85.currentYear]) return normalizeState(s85); }catch(e){}
   try{ const s84=JSON.parse(localStorage.getItem('examSupervisorV84')); if(s84&&s84.years&&s84.years[s84.currentYear]) return normalizeState(s84); }catch(e){}
   try{ const s83=JSON.parse(localStorage.getItem('examSupervisorV83')); if(s83&&s83.years&&s83.years[s83.currentYear]) return normalizeState(s83); }catch(e){}
   try{ const s82=JSON.parse(localStorage.getItem('examSupervisorV82')); if(s82&&s82.years&&s82.years[s82.currentYear]) return normalizeState(s82); }catch(e){}
@@ -3355,6 +3356,13 @@ $('settingsFile').addEventListener('change',function(){
   });
   this.value='';
 });
+function afterSheetLoaded(){
+  if(!wizOpen) return;
+  openModal('Excelの読み込みが完了しました',[
+    {label:'はい', cls:'go', fn:function(){ $('wizBtnAuto').click(); }},
+    {label:'いいえ', fn:function(){ setWizStage('method'); }}
+  ],'自動割り当てを開始しますか？');
+}
 function applySheetTemplate(rows){
   const msg=$('uploadMsg');
   const parsed=parseSheetTemplate(rows);
@@ -3374,6 +3382,7 @@ function applySheetTemplate(rows){
   state.currentExamId=exam.id;
   saveState(); render();
   msg.textContent='ひな型から読み込みました：'+exam.name+'（'+Object.keys(prefill).length+'名分）'+(unknown.length?('／教員一覧にない氏名：'+unknown.join('、')):'');
+  afterSheetLoaded();
 }
 // ---------- upload helpers ----------
 function readWorkbookRows(file, preferredSheet, cb){
@@ -3416,6 +3425,7 @@ $('fileInput').addEventListener('change',function(){
     y.examStates[id]={prefill:prefill,assignments:{},confirmed:false,snapshot:null};
     state.currentExamId=id; saveState(); render();
     $('uploadMsg').textContent='読み込みました：教員'+parsed.teachers.length+'名／'+parsed.slots.length+'コマ';
+    afterSheetLoaded();
   });
   this.value='';
 });
