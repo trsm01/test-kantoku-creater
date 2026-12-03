@@ -1594,7 +1594,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV83';
+const LS_KEY='examSupervisorV84';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1603,6 +1603,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s83=JSON.parse(localStorage.getItem('examSupervisorV83')); if(s83&&s83.years&&s83.years[s83.currentYear]) return normalizeState(s83); }catch(e){}
   try{ const s82=JSON.parse(localStorage.getItem('examSupervisorV82')); if(s82&&s82.years&&s82.years[s82.currentYear]) return normalizeState(s82); }catch(e){}
   try{ const s81=JSON.parse(localStorage.getItem('examSupervisorV81')); if(s81&&s81.years&&s81.years[s81.currentYear]) return normalizeState(s81); }catch(e){}
   try{ const s80=JSON.parse(localStorage.getItem('examSupervisorV80')); if(s80&&s80.years&&s80.years[s80.currentYear]) return normalizeState(s80); }catch(e){}
@@ -2241,13 +2242,36 @@ function resetExamWork(y,exam){
 }
 function subjInputVal(v){ return (v||'').replace(/\n/g,' / '); }
 function subjParseVal(v){ const parts=String(v||'').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){ return x.replace(/\u0001/g,'・').trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
-function subjOptionsFor(y,f){
+function subjCategoryRank(n){
+  n=String(n||'');
+  if(/国語|古典/.test(n)||n==='現国・言文') return 0;
+  if(/数学/.test(n)) return 1;
+  if(/物理|化学|生物|地学|理科/.test(n)) return 2;
+  if(/世界史|日本史|地理|歴史|公共|政治経済|倫理/.test(n)) return 3;
+  if(/英語|論理表現/.test(n)) return 4;
+  if(/保健|体育/.test(n)) return 5;
+  if(/家庭|フードデザイン|保育/.test(n)) return 6;
+  if(/情報/.test(n)) return 7;
+  if(/美術|音楽|書道|工芸|芸術/.test(n)) return 8;
+  return 9;
+}
+function usedSubjInField(exam,f){
+  const set={};
+  const inputs=document.querySelectorAll('#planArea .subj-in[data-exam="'+exam.id+'"][data-f="'+f+'"]');
+  if(inputs.length){ inputs.forEach(function(inp){ splitSubjects(inp.value).forEach(function(t){ if(!isJugyoToken(t)) set[t]=1; }); }); return set; }
+  (exam.slots||[]).forEach(function(sl){ splitSubjects(sl.subjects&&sl.subjects[f]).forEach(function(t){ if(!isJugyoToken(t)) set[t]=1; }); });
+  return set;
+}
+function subjOptionsFor(y,f,exam){
   const tracks=f==='g1'?['1年']:f==='g2'?['2年']:f==='g3b'?['3年文','3年共通']:['3年理','3年共通'];
-  return (y.subjects||[]).filter(function(en){ return tracks.indexOf(en.track)>=0; }).map(function(en){ return en.name; });
+  const used=exam?usedSubjInField(exam,f):{};
+  const list=(y.subjects||[]).filter(function(en){ return tracks.indexOf(en.track)>=0&&!used[en.name]; }).map(function(en,i){ return {name:en.name, rank:subjCategoryRank(en.name), i:i}; });
+  list.sort(function(a,b){ return (a.rank-b.rank)||(a.i-b.i); });
+  return list.map(function(x){ return x.name; });
 }
 function subjWrapHtml(y,exam,si,f,lines){
   const chips=lines.map(function(t){ return '<span class="chip">'+esc(t)+'<button type="button" class="chipx" data-tok="'+esc(t)+'">×</button></span>'; }).join('');
-  const opts=subjOptionsFor(y,f).filter(function(n){ return lines.indexOf(n)<0; }).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
+  const opts=subjOptionsFor(y,f,exam).filter(function(n){ return lines.indexOf(n)<0; }).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
   return chips+'<select class="subj-sel"><option value="">+ 科目を追加</option>'+opts+'<option value="__JUGYO__">授業</option></select>';
 }
 function subjCellHtml(y,exam,si,f,val,cls){
@@ -2261,9 +2285,12 @@ function refreshSubjCell(examId,si,f){
   const y=curYear(); const ex=y.exams.find(function(e){ return e.id===examId; }); if(!ex) return;
   wrap.innerHTML=subjWrapHtml(y,ex,si,f,splitSubjects(inp.value));
 }
+function refreshFieldCells(examId,f){
+  document.querySelectorAll('#planArea .subjwrap[data-exam="'+examId+'"][data-f="'+f+'"]').forEach(function(wp){ refreshSubjCell(examId,parseInt(wp.dataset.si,10),f); });
+}
 function setSubjTokens(examId,si,f,tokens){
   const inp=subjCellInput(examId,si,f); if(!inp) return;
-  inp.value=tokens.join('\n'); refreshSubjCell(examId,si,f); markPlanDirty();
+  inp.value=tokens.join('\n'); refreshSubjCell(examId,si,f); refreshFieldCells(examId,f); markPlanDirty();
 }
 function addSubjToken(examId,si,f,tok){
   const inp=subjCellInput(examId,si,f); if(!inp) return;
