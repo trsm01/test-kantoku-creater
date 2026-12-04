@@ -60,7 +60,7 @@ main{padding:12px 14px 30px}
 #printArea td.sum{padding-left:1px;padding-right:1px}
 #printArea tr.daterow th{height:8mm}
 #printArea tr.periodrow th{height:6mm}
-#printArea tr.subjrow th,#printArea tr.subjrow td{height:6.5mm;font-size:85%}
+#printArea tr.subjhdr th,#printArea tr.subjhdr td{height:6.5mm;font-size:85%}
 #printArea td.dL,#printArea th.dL{border-left:2.5px solid #000}
 #printArea td.dR,#printArea th.dR{border-right:2.5px solid #000}
 #printArea td.gT,#printArea th.gT{border-top:2.5px solid #000}
@@ -80,6 +80,9 @@ th,td{border:1px solid #c9d1d9;padding:3px 4px;text-align:center;white-space:now
 th{background:#dbe7f3}
 td.name,th.name{text-align:center;white-space:nowrap}
 td.prefill{background:#fff3cd;font-weight:bold;cursor:pointer}
+td.prefill.autoj{background:#e8eef4;color:#5a6b7a}
+.jugyo-cell{width:46px;height:38px;margin:2px;font-size:15px}
+.jugyo-cell.sel{background:#2e75b6;color:#fff;border-color:#2e75b6}
 td.assign{background:#e8f3e8}
 td.standby{background:#eef2ff;color:#445}
 td.mob{background:#d9ecd9;font-weight:bold;color:#256029}
@@ -191,7 +194,14 @@ input[type=file]{font-size:13px}
   .view{display:none!important}
   #printArea{display:block!important}
   #printClassArea{display:block!important;page-break-before:always}
+  body.plan-print #printArea,body.plan-print #printClassArea{display:none!important}
+  body.plan-print #planPrintArea{display:block!important}
 }
+#planPrintArea{display:none}
+#planPrintArea table{border-collapse:collapse;width:100%}
+#planPrintArea th,#planPrintArea td{border:1px solid #999;padding:3px 4px;text-align:center;font-size:10.5pt}
+#planPrintArea th{background:#dbe7f3}
+#planPrintArea td.subj{text-align:left;white-space:normal}
 .tot-in{width:5em;text-align:center}
 .dg0{background:#eaf2fa}.dg1{background:#fdf3e3}.dg2{background:#e9f6ec}.dg3{background:#fdeef2}.dgl{border-left:3px solid #1f4e79 !important}.dgr{border-right:3px solid #1f4e79 !important}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}.cal-dow{text-align:center;font-weight:bold;color:#1f4e79}.cal-day{padding:8px 0;text-align:center;border:1px solid #b9cfe2;border-radius:6px;background:#fff;cursor:pointer;font:inherit}.cal-day.sel{background:#2e75b6;color:#fff;font-weight:bold}
@@ -217,7 +227,7 @@ input[type=file]{font-size:13px}
 <main>
   <section id="view-home" class="view">
     <div class="homecards">
-      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員一覧・年度管理</span></button>
+      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員・時間割登録・年度管理</span></button>
       <button class="homecard" id="cardExam"><span class="stepnum">2</span><span class="hc-title">監督表作成</span><span class="hc-sub">事前記入・自動割当・確定</span></button>
       <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">監督累計数の調整・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
@@ -230,7 +240,7 @@ input[type=file]{font-size:13px}
       <button class="homecard" data-basic="settings"><span class="stepnum">1</span><span class="hc-title">教室・時間</span><span class="hc-sub">教室と試験時間(基本/3学年末)</span></button>
       <button class="homecard" data-basic="rooms"><span class="stepnum">2</span><span class="hc-title">科目登録</span><span class="hc-sub">科目と実施教室の登録</span></button>
       <button class="homecard" data-basic="plan"><span class="stepnum">3</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
-      <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員一覧</span><span class="hc-sub">氏名・学年・分掌の登録</span></button>
+      <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員・教員別時間割登録</span><span class="hc-sub">氏名・学年・分掌・授業時間割の登録</span></button>
       <button class="homecard" data-basic="year"><span class="stepnum">5</span><span class="hc-title">年度管理</span><span class="hc-sub">年度の追加・切替</span></button>
     </div>
   </section>
@@ -262,12 +272,13 @@ input[type=file]{font-size:13px}
           <button class="stamp-btn" data-stamp="休">休</button>
           <button class="stamp-btn" data-stamp="授">授</button>
           <button class="stamp-btn" data-stamp="企">企</button>
+          <button class="stamp-btn" data-stamp="会議">会議</button>
           <button class="stamp-btn" data-stamp="×">×</button>
           <button class="stamp-btn" data-stamp="消">消す</button>
           <span class="small" id="stampHint">タップで記号が入ります。再タップで消えます。</span>
         </div>
         <div class="scroll"><table id="teacherTable"></table></div>
-        <p class="small">黄色セル＝事前記入（タップで変更）。</p>
+        <p class="small">黄色セル＝事前記入（タップで変更）。青灰色の「授」は、教員の授業時間割から自動で入ったものです（タップでこのコマだけ消すこともできます）。</p>
         <p class="stepnav noprint"><button data-go="1">← 戻る</button> <button class="primary" id="btnStep2Next">次へ：自動割当 →</button></p>
       </div>
       <div class="estep" id="estep4" style="display:none">
@@ -316,6 +327,7 @@ input[type=file]{font-size:13px}
   </section>
   <div id="printArea"></div>
   <div id="printClassArea"></div>
+<div id="planPrintArea"></div>
 
   <section id="view-plan" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
@@ -352,7 +364,7 @@ input[type=file]{font-size:13px}
 
   <section id="view-teachers" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
-    <h3>④ 教員一覧</h3>
+    <h3>④ 教員・教員別時間割登録</h3>
     <div class="controls noprint">
       <button id="btnTplTeachers">ひな型Excelをダウンロード</button>
       <span class="small">教員一覧Excel読込：</span>
@@ -418,7 +430,7 @@ input[type=file]{font-size:13px}
   <div class="wizbody" id="wizBody">
     <div id="wizPanelsHost"></div>
     <div class="wizpane" id="wizPaneMethod" style="display:none">
-      <p>○・休・出・授・企・×の入力方法を選んでください。</p>
+      <p>○・休・出・授・企・会議・×の入力方法を選んでください。</p>
       <button class="opt go" id="wizBtnExcel">Excelで読み込む</button>
       <button class="opt" id="wizBtnDirect">表に直接入力する</button>
     </div>
@@ -442,6 +454,11 @@ input[type=file]{font-size:13px}
 <p><input type="text" id="newYear" placeholder="例：2027" size="8"> 年度を <button id="btnAddYear">追加</button></p>
 <p class="small">年度を追加すると、科目登録と教室・時間の設定だけを引き継ぎ、教員一覧・年間計画・累計は空（0）から始まります。</p>
 <button class="opt" id="yearCancel">閉じる</button></div></div>
+<div class="modal" id="jugyoModal"><div class="box" style="max-width:560px"><h3 id="jugyoTitle">授業時間割</h3>
+<p class="small">授業のあるコマをタップで選んでください（もう一度タップで解除）。考査のコマと曜日・時限が重なると、自動で「授」扱いになります。</p>
+<div id="jugyoGrid"></div>
+<p style="text-align:right;margin-top:10px"><button id="jugyoCancel">キャンセル</button> <button id="jugyoApply" class="primary">決定</button></p>
+</div></div>
 <div class="modal" id="calModal"><div class="box" style="max-width:440px"><h3 id="calTitle">日程の設定</h3>
 <p style="display:flex;justify-content:space-between;align-items:center"><button id="calPrev">← 前月</button><b id="calYm"></b><button id="calNext">次月 →</button></p>
 <div class="cal-grid" id="calGrid"></div>
@@ -863,6 +880,7 @@ function normalizeTeacher(t){
   if(!t) return t;
   if(t.gradeRole===undefined) t.gradeRole=roleToGradeRole(t.role);
   if(t.division===undefined) t.division=roleToDivision(t.role);
+  if(!Array.isArray(t.jugyo)) t.jugyo=[];
   if(t.subject===undefined) t.subject='';
   if(t.gradeRole&&LEADER_DIVISION[t.gradeRole]&&!t.division) t.division=LEADER_DIVISION[t.gradeRole];
   return t;
@@ -982,9 +1000,35 @@ function createYearFrom(src){
   };
 }
 function examStateOf(year,examId){
-  if(!year.examStates[examId]) year.examStates[examId]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{}};
-  return year.examStates[examId];
+  if(!year.examStates[examId]) year.examStates[examId]={prefill:{},assignments:{},confirmed:false,snapshot:null,mobilized:{},jugyoOff:{}};
+  const st=year.examStates[examId];
+  if(!st.jugyoOff) st.jugyoOff={};
+  if(!st.mobilized) st.mobilized={};
+  return st;
 }
+function jugyoTokensOf(t){ return (t&&Array.isArray(t.jugyo))?t.jugyo:[]; }
+function parseJugyo(v){ return String(v||'').split(',').map(function(x){ return x.trim(); }).filter(function(x){ return /^[月火水木金土日][①②③④⑤⑥]$/.test(x); }); }
+function isAutoJugyo(y,exam,st,ti,si){
+  const sl=exam.slots[si]; if(!sl) return false;
+  const tok=jugyoTokenForSlot(sl); if(!tok) return false;
+  if(markAt(st.prefill,ti,si)) return false;
+  if(st.jugyoOff&&st.jugyoOff[ti]&&st.jugyoOff[ti][si]) return false;
+  const t=y.teachers[ti]; return !!(t&&jugyoTokensOf(t).indexOf(tok)>=0);
+}
+function effectivePrefill(y,exam,st){
+  const pf=deepCopy(st.prefill||{});
+  exam.slots.forEach(function(sl,si){
+    const tok=jugyoTokenForSlot(sl); if(!tok) return;
+    y.teachers.forEach(function(t,ti){
+      if(jugyoTokensOf(t).indexOf(tok)<0) return;
+      if(st.jugyoOff&&st.jugyoOff[ti]&&st.jugyoOff[ti][si]) return;
+      if(!pf[ti]) pf[ti]={};
+      if(pf[ti][si]===undefined) pf[ti][si]='授';
+    });
+  });
+  return pf;
+}
+function autoJugyoSet(y,exam,st){ const set={}; exam.slots.forEach(function(sl,si){ y.teachers.forEach(function(t,ti){ if(isAutoJugyo(y,exam,st,ti,si)) set[ti+':'+si]=1; }); }); return set; }
 function examInProgress(year,exam){
   const st=examStateOf(year,exam.id); if(st.confirmed) return false;
   const hasMark=Object.keys(st.prefill||{}).some(function(ti){ const row=st.prefill[ti]||{}; return Object.keys(row).some(function(si){ return !!row[si]; }); });
@@ -1035,6 +1079,7 @@ function deleteTeacherRemap(year,ti){
       st.assignments[si]=na;
     });
     if(st.mobilized){ const nm2={}; Object.keys(st.mobilized).forEach(function(k){ const pr=k.split(':'); const ti2=parseInt(pr[0],10); if(ti2===ti) return; nm2[(ti2>ti?ti2-1:ti2)+':'+pr[1]]=st.mobilized[k]; }); st.mobilized=nm2; }
+    if(st.jugyoOff){ const no={}; Object.keys(st.jugyoOff).forEach(function(k){ const idx=parseInt(k,10); if(idx===ti) return; no[String(idx>ti?idx-1:idx)]=st.jugyoOff[k]; }); st.jugyoOff=no; }
     if(st.snapshot){ st.snapshot.counts.splice(ti,1); st.snapshot.prevAtConfirm.splice(ti,1); }
   });
 }
@@ -1130,7 +1175,7 @@ function parseTeacherSheet(rows){
     if(/担当|MAX/.test(name)) break;
     const ti=teachers.length;
     teachers.push({ name:name, role: row[1]?String(row[1]):'', prev: 0, _row: row });
-    cols.forEach(function(c,i){ const v=row[c]; if(v&&typeof v==='string'){ const m=v==='〇'?'○':v; if(['○','休','出','授','企','×'].indexOf(m)>=0){ (prefill[String(ti)]=prefill[String(ti)]||{})[String(i)]=m; } } });
+    cols.forEach(function(c,i){ const v=row[c]; if(v&&typeof v==='string'){ const m=v==='〇'?'○':v; if(['○','休','出','授','企','会議','×'].indexOf(m)>=0){ (prefill[String(ti)]=prefill[String(ti)]||{})[String(i)]=m; } } });
   }
   let prevCol=-1;
   [rows[dateRowIdx],rows[dateRowIdx+1]].forEach(function(hr){ if(hr) hr.forEach(function(v,c){ if(v==='前回迄') prevCol=c; }); });
@@ -1256,7 +1301,7 @@ function parseRoomMasterRows(rows){
 
 // ---------- templates ----------
 const TPL_MARK='KSひな型';
-const TPL_MARKS=['○','休','出','授','企','×'];
+const TPL_MARKS=['○','休','出','授','企','会議','×'];
 function tplType(rows){
   if(!rows||!rows.length||!rows[0]) return null;
   if(String(rows[0][0]||'').trim()!==TPL_MARK) return null;
@@ -1368,9 +1413,9 @@ function applyTotalsImport(list){
   ],desc);
 }
 function buildTeachersTemplateAOA(y){
-  const aoa=[[TPL_MARK,'teachers','v1'],['氏名','学年','分掌','教科','累計（前回迄）']];
-  (y.teachers||[]).forEach(function(t){ aoa.push([t.name,t.gradeRole||'',t.division||'',t.subject||'',t.total||0]); });
-  for(let i=0;i<3;i++) aoa.push(['','','','','']);
+  const aoa=[[TPL_MARK,'teachers','v1'],['氏名','学年','分掌','教科','累計（前回迄）','時間割']];
+  (y.teachers||[]).forEach(function(t){ aoa.push([t.name,t.gradeRole||'',t.division||'',t.subject||'',t.total||0,(t.jugyo||[]).join('、')]); });
+  for(let i=0;i<3;i++) aoa.push(['','','','','','']);
   return aoa;
 }
 function parseTeachersTemplate(rows){
@@ -1384,7 +1429,9 @@ function parseTeachersTemplate(rows){
     if(!dv&&gr&&LEADER_DIVISION[gr]) dv=LEADER_DIVISION[gr];
     const subj=hasSubject?tplCell(row[3]):'';
     const prev=parseInt(row[hasSubject?4:3],10);
-    list.push({ name:name, gradeRole:gr, division:dv, subject:subj, prev:isNaN(prev)?0:prev });
+    const hasJugyo=!!(rows&&rows[1]&&tplCell(rows[1][5])==='時間割');
+    const jug=hasJugyo?parseJugyo(tplCell(row[5]).replace(/、/g,',')):undefined;
+    list.push({ name:name, gradeRole:gr, division:dv, subject:subj, prev:isNaN(prev)?0:prev, jugyo:jug });
   }
   return list;
 }
@@ -1540,7 +1587,7 @@ function tplValidations(type, aoa){
   if(type==='sheet'){
     const cols=(aoa&&aoa[1])?aoa[1].length:0, rows=aoa?aoa.length:0;
     if(cols<3||rows<3) return [];
-    return [ {range:'C3:'+tplColLetter(cols)+rows, values:['○','休','出','授','企','×']} ];
+    return [ {range:'C3:'+tplColLetter(cols)+rows, values:['○','休','出','授','企','会議','×']} ];
   }
   return [];
 }
@@ -1600,7 +1647,7 @@ function tplExamples(type){
     ['氏名','役職','10月20日(火) 1限','10月20日(火) 2限'],
     ['山田　太郎','1-3','○',''],
     ['佐藤　花子','2学年主任','','休'],
-    ['※各コマのセルには ○・休・出・授・企・× だけを入れます(プルダウンで選べます)。空欄は「そのコマに入れる」扱いです。']
+    ['※各コマのセルには ○・休・出・授・企・会議・× だけを入れます(プルダウンで選べます)。空欄は「そのコマに入れる」扱いです。']
   ];
   return null;
 }
@@ -1608,7 +1655,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV92';
+const LS_KEY='examSupervisorV94';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1617,6 +1664,8 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s93=JSON.parse(localStorage.getItem('examSupervisorV93')); if(s93&&s93.years&&s93.years[s93.currentYear]) return normalizeState(s93); }catch(e){}
+  try{ const s92=JSON.parse(localStorage.getItem('examSupervisorV92')); if(s92&&s92.years&&s92.years[s92.currentYear]) return normalizeState(s92); }catch(e){}
   try{ const s91=JSON.parse(localStorage.getItem('examSupervisorV91')); if(s91&&s91.years&&s91.years[s91.currentYear]) return normalizeState(s91); }catch(e){}
   try{ const s90=JSON.parse(localStorage.getItem('examSupervisorV90')); if(s90&&s90.years&&s90.years[s90.currentYear]) return normalizeState(s90); }catch(e){}
   try{ const s89=JSON.parse(localStorage.getItem('examSupervisorV89')); if(s89&&s89.years&&s89.years[s89.currentYear]) return normalizeState(s89); }catch(e){}
@@ -1919,6 +1968,7 @@ function renderPrintTable(y,exam,st){
     Object.keys(a).forEach(function(k){ if(typeof a[k]==='number'){ (label[a[k]]=label[a[k]]||{})[si]=k; } });
   });
   const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
+  const effPf=effectivePrefill(y,exam,st), autoSet=autoJugyoSet(y,exam,st);
   const roomSubj=roomSubjMap(y,exam,st);
   function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
   const n=Math.max(exam.slots.length,1);
@@ -1941,7 +1991,7 @@ function renderPrintTable(y,exam,st){
   exam.slots.forEach(function(sl,si){ h+='<th class="'+(dCls(si)+(di.dateIdx[si]%2?' dtint':'')).trim()+'">'+sl.period+'限</th>'; });
   h+='</tr>';
   subjPairs.forEach(function(pair){
-    h+='<tr class="subjrow"><th class="glabel" colspan="2">'+pair[1]+'</th>';
+    h+='<tr class="subjhdr"><th class="glabel" colspan="2">'+pair[1]+'</th>';
     exam.slots.forEach(function(sl,si){
       const v=sl.subjects&&sl.subjects[pair[0]];
       const sc='subjcell'+dCls(si)+(di.dateIdx[si]%2?' dtint':'');
@@ -1954,16 +2004,17 @@ function renderPrintTable(y,exam,st){
     });
     h+='</tr>';
   });
+  const effPfP=effectivePrefill(y,exam,st), autoSetP=autoJugyoSet(y,exam,st);
   gi.order.forEach(function(ti){
     const t=teachers[ti];
     const gb=(gi.firstInGroup[ti]?' gT':'')+(gi.lastInGroup[ti]?' gB':'');
     const gc=('sum'+gb+(gi.groupOf[ti]%2?' gt':''));
     h+='<tr><td class="name'+gb+(gi.groupOf[ti]%2?' gt':'')+'">'+esc(t.name)+'</td><td class="'+(gb+(gi.groupOf[ti]%2?' gt':'')).trim()+'">'+esc(t.role||'')+'</td>';
     exam.slots.forEach(function(sl,si){
-      const mk=markAt(st.prefill,ti,si);
+      const mk=markAt(effPfP,ti,si);
       const lb=(label[ti]&&label[ti][si])||'';
       const pmob=(lb==='待機1'||lb==='会議室')&&isMobilized(st,ti,si);
-      if(mk){ h+='<td class="'+(gb+dCls(si)).trim()+'">'+esc(mk)+'</td>'; }
+      if(mk){ h+='<td class="'+(gb+dCls(si)+(autoSetP[ti+':'+si]?' autoj':'')).trim()+'">'+esc(mk)+'</td>'; }
       else if(lb){
         const sj=(roomSubj[si]&&roomSubj[si][lb])||'';
         h+='<td class="'+(gb+dCls(si)).trim()+'"><div class="suproom">'+esc(lb+(pmob?'（実動）':''))+'</div>'+(sj?'<div class="supsubj">'+esc(sj)+'</div>':'')+'</td>';
@@ -2049,6 +2100,7 @@ function renderTeacherTable(y,exam,st,tableId,mode){
   const gi=teacherGroupInfo(teachers), di=slotDateInfo(exam.slots);
   const roomSubj=roomSubjMap(y,exam,st);
   function dCls(si){ return (di.firstOfDate[si]?' dL':'')+(di.lastOfDate[si]?' dR':''); }
+  const effPfT=effectivePrefill(y,exam,st), autoSetT=autoJugyoSet(y,exam,st);
   let h='<tr><th class="name">教員</th><th>役職</th>';
   exam.slots.forEach(function(s,si){ h+='<th class="'+(dCls(si)+(di.dateIdx[si]%2?' dtint':'')).trim()+'">'+esc(s.date)+'<br>'+s.period+'限</th>'; });
   h+='<th>監督</th><th>臨時</th><th>出張</th><th>考係</th><th>前回迄</th><th>合計</th></tr>';
@@ -2059,8 +2111,8 @@ function renderTeacherTable(y,exam,st,tableId,mode){
     h+='<tr><td class="name '+gc+'">'+esc(t.name)+'</td><td class="'+gc+'">'+esc(t.role||'')+'</td>';
     exam.slots.forEach(function(s,si){
       const cls=gb+dCls(si);
-      const mk=markAt(st.prefill,ti,si);
-      if(mk){ h+='<td class="prefill'+cls+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(mk)+'</td>'; }
+      const mk=markAt(effPfT,ti,si);
+      if(mk){ h+='<td class="prefill'+(autoSetT[ti+':'+si]?' autoj':'')+cls+'" data-ti="'+ti+'" data-si="'+si+'">'+esc(mk)+'</td>'; }
       else if(label[ti]&&label[ti][si]!==undefined){
         const v=label[ti][si];
         const mob=(v==='待機1'||v==='会議室')&&isMobilized(st,ti,si);
@@ -2348,7 +2400,7 @@ function applyPostDel(y,exam,st){
 }
 function resetExamWork(y,exam){
   const st=examStateOf(y,exam.id); if(st.confirmed) return;
-  st.prefill={}; st.assignments={}; st.mobilized={};
+  st.prefill={}; st.assignments={}; st.mobilized={}; st.jugyoOff={};
 }
 function subjInputVal(v){ return (v||'').replace(/\n/g,' / '); }
 function subjParseVal(v){ const parts=String(v||'').replace(/生物[,，]物理[,，]化学/g,'生物\u0001物理\u0001化学').replace(/生物・物理・化学/g,'生物\u0001物理\u0001化学').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){ return x.replace(/\u0001/g,'・').trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
@@ -2705,7 +2757,9 @@ function applyCal(){
     for(let per=1;per<=maxp;per++){ const key=label+'|'+per; const old=oldByKey[key]; newIndex[key]=newSlots.length; newSlots.push({date:label, period:per, subjects: old?deepCopy(old.subjects||{}):{}, keep:true}); } });
   const np={};
   Object.keys(st.prefill||{}).forEach(function(ti){ const nm={}; Object.keys(st.prefill[ti]).forEach(function(siStr){ const sl=ex.slots[parseInt(siStr,10)]; if(!sl) return; const nk=newIndex[sl.date+'|'+sl.period]; if(nk!=null) nm[String(nk)]=st.prefill[ti][siStr]; }); if(Object.keys(nm).length) np[ti]=nm; });
-  ex.slots=newSlots; st.prefill=np; st.assignments={}; st.mobilized={};
+  const noff={};
+  Object.keys(st.jugyoOff||{}).forEach(function(ti){ const nm={}; Object.keys(st.jugyoOff[ti]).forEach(function(siStr){ const sl=ex.slots[parseInt(siStr,10)]; if(!sl) return; const nk=newIndex[sl.date+'|'+sl.period]; if(nk!=null) nm[String(nk)]=true; }); if(Object.keys(nm).length) noff[ti]=nm; });
+  ex.slots=newSlots; st.prefill=np; st.jugyoOff=noff; st.assignments={}; st.mobilized={};
   $('calModal').classList.remove('open');
   const wasFlow=calFlow; calFlow=false;
   if(wasFlow){ currentView='plan'; saveState(); render(); }
@@ -2828,7 +2882,7 @@ function wireTeacherRow(tr){
 function renderTeachers(){
   const y=curYear();
   if(teachersDirty&&teachersDirtyYear===state.currentYear) return;
-  let h='<tr><th class="name">氏名</th><th>学年</th><th>分掌</th><th>教科</th><th></th></tr>';
+  let h='<tr><th class="name">氏名</th><th>学年</th><th>分掌</th><th>教科</th><th>授業時間割</th><th></th></tr>';
   const gi=teacherGroupInfo(y.teachers);
   gi.order.forEach(function(ti){
     const t=y.teachers[ti];
@@ -2837,6 +2891,7 @@ function renderTeachers(){
       +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+gradeRoleOptions(t.gradeRole||'',takenRolesFromTeachers(y,ti))+'</select></td>'
       +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,t.division||'')+'</select></td>'
       +'<td class="'+gc+'"><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,t.subject||'')+'</select></td>'
+      +'<td class="'+gc+'"><button type="button" class="t-jugyo-btn" data-ti="'+ti+'">'+((t.jugyo&&t.jugyo.length)?t.jugyo.length+'コマ':'未登録')+'</button><input type="hidden" class="t-jugyo" data-ti="'+ti+'" data-f="jugyo" value="'+esc((t.jugyo||[]).join(','))+'"></td>'
       +'<td class="'+gc+'"><button class="danger t-del" data-ti="'+ti+'">削除</button></td></tr>';
   });
   $('teacherMasterTable').innerHTML=h;
@@ -2919,6 +2974,7 @@ function applyStamp(ti,si){
   const cur=markAt(st.prefill,ti,si);
   if(stampMark==='消'){
     if(cur){ delete st.prefill[String(ti)][String(si)]; saveState(); render(); }
+    else if(isAutoJugyo(y,exam,st,ti,si)){ if(!st.jugyoOff) st.jugyoOff={}; if(!st.jugyoOff[ti]) st.jugyoOff[ti]={}; st.jugyoOff[ti][si]=true; saveState(); render(); }
     return;
   }
   if(cur===stampMark){ delete st.prefill[String(ti)][String(si)]; }
@@ -2944,7 +3000,7 @@ function openMarkMenu(ti,si){
   if(guardLocked()) return;
   const y=curYear(), exam=curExam(), st=examStateOf(y,exam.id), eObj=examForAssign(y,exam);
   const cur=markAt(st.prefill,ti,si);
-  const opts=['○','出','休','授','企','×'].map(function(m){
+  const opts=['○','出','休','授','企','会議','×'].map(function(m){
     return { label:(cur===m?'● ':'')+m+' にする', fn:function(){
       if(!st.prefill[String(ti)]) st.prefill[String(ti)]={};
       st.prefill[String(ti)][String(si)]=m;
@@ -2953,6 +3009,8 @@ function openMarkMenu(ti,si){
     }};
   });
   if(cur) opts.push({ label:'事前記入を消す（空欄に戻す）', fn:function(){ delete st.prefill[String(ti)][String(si)]; saveState(); render(); } });
+  if(isAutoJugyo(y,exam,st,ti,si)) opts.push({ label:'自動の「授」をこのコマだけ消す', fn:function(){ if(!st.jugyoOff) st.jugyoOff={}; if(!st.jugyoOff[ti]) st.jugyoOff[ti]={}; st.jugyoOff[ti][si]=true; saveState(); render(); } });
+  else if(!cur&&st.jugyoOff&&st.jugyoOff[ti]&&st.jugyoOff[ti][si]) opts.push({ label:'自動の「授」に戻す', fn:function(){ delete st.jugyoOff[ti][si]; saveState(); render(); } });
   const a=st.assignments[si]||{};
   const assignedKey=Object.keys(a).find(function(k){ return a[k]===ti; });
   if(assignedKey) opts.push({ label:'このコマの割当（'+assignedKey+'）を外す', fn:function(){ delete st.assignments[si][assignedKey]; if(st.mobilized) delete st.mobilized[ti+':'+si]; saveState(); render(); } });
@@ -2981,7 +3039,7 @@ function openSupMenu(si,room){
     }});
   }
   eObj.teachers.forEach(function(t,ti){
-    if(markAt(st.prefill,ti,si)) return;
+    if(markAt(st.prefill,ti,si)||isAutoJugyo(y,exam,st,ti,si)) return;
     if(used.has(ti)&&a[room]!==ti) return;
     opts.push({ label:t.name+(a[room]===ti?'（現在）':''), fn:function(){
       if(!st.assignments[si]) st.assignments[si]={};
@@ -3008,7 +3066,7 @@ function doAuto(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
   const eObj=examForAssign(y,exam);
-  const res=autoAssign(eObj, st.prefill, Math.random, cfgOf(y));
+  const res=autoAssign(eObj, effectivePrefill(y,exam,st), Math.random, cfgOf(y));
   st.assignments=res.assignments; st.mobilized={}; saveState(); render();
   const counts=computeCounts(eObj, st.assignments);
   const w=computeWarnings(eObj, st.assignments, cfgOf(y));
@@ -3033,7 +3091,7 @@ function openStep2Guide(){
     {label:'教員別表Excelを読み込む', cls:'', fn:function(){ $('fileInput').click(); }},
     {label:'ひな型をダウンロード', cls:'', fn:function(){ $('btnTplSheet').click(); }},
     {label:'閉じて表に入力する', cls:'', fn:function(){}}
-  ],'○・休・出・授・企・×を入力する画面です。表をタップして直接入力するか、Excelから読み込めます。入力が不要な考査なら、そのまま自動割当へ進めます。');
+  ],'○・休・出・授・企・会議・×を入力する画面です。表をタップして直接入力するか、Excelから読み込めます。入力が不要な考査なら、そのまま自動割当へ進めます。');
 }
 $('btnStep1Next').addEventListener('click',function(){ if(wizOpen){ setWizStage('method'); return; } examStep=2; render(); openStep2Guide(); });
 
@@ -3102,12 +3160,12 @@ $('wizBtnAuto').addEventListener('click',function(){
   const y=curYear(), exam=curExam(); if(!exam) return;
   const st=examStateOf(y,exam.id);
   const eObj=examForAssign(y,exam);
-  const res=autoAssign(eObj, st.prefill, Math.random, cfgOf(y));
+  const res=autoAssign(eObj, effectivePrefill(y,exam,st), Math.random, cfgOf(y));
   st.assignments=res.assignments; st.mobilized={}; saveState();
   const counts=computeCounts(eObj, st.assignments);
   const w=computeWarnings(eObj, st.assignments, cfgOf(y));
   const kn=eObj.teachers.filter(function(t){ return t.division==='教務'; }).length;
-  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>'+(kn<=1?'<p style="color:#b00020">待機2は「教員一覧」で分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。教務部の教員が複数いる場合は、全員を「教務」に登録してください（登録は教員一覧で直し、最後に「更新」を押してください）。</p>':'');
+  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>'+(kn<=1?'<p style="color:#b00020">待機2は分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。教務部の教員が複数いる場合は、全員を「教務」に登録してください（登録は「教員・教員別時間割登録」で直し、最後に「更新」を押してください）。</p>':'');
   setWizStage('assign');
 });
 $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; const y=curYear(), exam=curExam(); if(!exam) return; const stc=examStateOf(y,exam.id); stc.assignments={}; stc.mobilized={}; saveState(); render(); });
@@ -3119,13 +3177,52 @@ $('btnConfirm').addEventListener('click',function(){
 });
 $('examSelect').addEventListener('change',function(){ state.currentExamId=this.value; examStep=1; stampMark=null; saveState(); render(); if(!examTimetableReady(curExam())) warnNoTimetable(); else warnIfConfirmed(); });
 document.querySelectorAll('button[data-basic]').forEach(function(b){ b.addEventListener('click',function(){
-  if(b.dataset.basic==='plan'){ openPlanFlow(); return; }
+  if(b.dataset.basic==='plan'){ openPlanChoice(); return; }
   clearSettingsDirty(); currentView=b.dataset.basic; render();
 }); });
-function openPlanFlow(){
+function openPlanChoice(){
   const y=curYear();
   if((planDirty&&planDirtyYear===state.currentYear)||!y.exams.length){ currentView='plan'; render(); return; }
-  openModal('年間計画：考査を選択してください', y.exams.map(function(ex){ return { label:ex.name, fn:function(){ planExamId=ex.id; openCalModal(ex.id, true); } }; }));
+  openModal('年間計画：何をしますか？',[
+    { label:'年間計画の入力', cls:'go', fn:function(){ openPlanExamSelect(false); } },
+    { label:'年間計画の印刷', fn:function(){ openPlanExamSelect(true); } }
+  ]);
+}
+function openPlanExamSelect(forPrint){
+  const y=curYear();
+  openModal(forPrint?'年間計画の印刷：考査を選択してください':'年間計画：考査を選択してください', y.exams.map(function(ex){ return { label:ex.name, fn:function(){ if(forPrint){ printAnnualPlan(y,ex); } else { planExamId=ex.id; openCalModal(ex.id, true); } } }; }));
+}
+function renderPlanPrint(y,exam){
+  const el=$('planPrintArea'); if(!el) return;
+  const noG3=isG12FinalExam(exam);
+  const rows=[['g1','1年'],['g2','2年']]; if(!noG3){ rows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
+  const times=timesFor(y,exam);
+  const days=[]; exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
+  const pfs=exam.slots.length<=8?11.5:(exam.slots.length<=10?10.5:9.5);
+  let h='<h2>'+esc(state.currentYear)+'年度 年間考査計画 '+esc(exam.name)+'</h2><table style="font-size:'+pfs+'pt;page-break-inside:avoid"><tr><th></th>';
+  days.forEach(function(dy){ h+='<th colspan="'+dy.count+'">'+esc(dy.date)+'</th>'; });
+  h+='</tr><tr><th>時限</th>';
+  exam.slots.forEach(function(sl){ h+='<th>'+sl.period+'限</th>'; });
+  h+='</tr><tr><th>時間</th>';
+  exam.slots.forEach(function(sl){ h+='<th>'+esc(times['p'+sl.period]||'')+'</th>'; });
+  h+='</tr>';
+  rows.forEach(function(pair){
+    h+='<tr><th>'+pair[1]+'</th>';
+    exam.slots.forEach(function(sl,si){
+      if(pair[0]==='g3r'&&sciSpan(exam,si-1)) return;
+      if(pair[0]==='g3r'&&sciSpan(exam,si)){ h+='<td class="subj" colspan="2">'+esc(SCI3)+'</td>'; return; }
+      const v=sl.subjects&&sl.subjects[pair[0]];
+      const parts=v?String(v).split('\n').map(function(x){ return x.trim(); }).filter(Boolean):[];
+      h+='<td class="subj">'+parts.map(esc).join('<br>')+'</td>';
+    });
+    h+='</tr>';
+  });
+  el.innerHTML=h+'</table>';
+}
+function printAnnualPlan(y,exam){
+  renderPlanPrint(y,exam);
+  document.body.classList.add('plan-print');
+  setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('plan-print'); },600); },60);
 }
   document.querySelectorAll('.backbasic').forEach(function(b){ b.addEventListener('click',function(){ currentView='basic'; render(); }); });
 $('btnHome').addEventListener('click',function(){ currentView='home'; render(); });
@@ -3233,6 +3330,34 @@ $('btnAddMaster').addEventListener('click',function(){
   wireRoomRow(tr); wireRoomCell(tr);
   markRoomsDirty();
 });
+let jugyoEditInput=null, jugyoEditBtn=null, jugyoEditSet=new Set();
+function renderJugyoGrid(){
+  const days=['月','火','水','木','金','土'], pnums=['①','②','③','④','⑤','⑥'];
+  let h='<table><tr><th></th>'+days.map(function(dw){ return '<th>'+dw+'</th>'; }).join('')+'</tr>';
+  for(let pi=0;pi<6;pi++){ h+='<tr><th>'+(pi+1)+'限</th>'+days.map(function(dw){ const tok=dw+pnums[pi]; return '<td><button type="button" class="jugyo-cell'+(jugyoEditSet.has(tok)?' sel':'')+'" data-tok="'+tok+'">'+pnums[pi]+'</button></td>'; }).join('')+'</tr>'; }
+  $('jugyoGrid').innerHTML=h+'</table>';
+  $('jugyoGrid').querySelectorAll('.jugyo-cell').forEach(function(b){ b.addEventListener('click',function(){ const tok=b.dataset.tok; if(jugyoEditSet.has(tok)) jugyoEditSet.delete(tok); else jugyoEditSet.add(tok); b.classList.toggle('sel'); }); });
+}
+function openJugyoEditor(inp,btn,name){
+  jugyoEditInput=inp; jugyoEditBtn=btn;
+  jugyoEditSet=new Set(parseJugyo(inp?inp.value:''));
+  $('jugyoTitle').textContent='授業時間割：'+(name||'');
+  renderJugyoGrid();
+  $('jugyoModal').classList.add('open');
+}
+$('jugyoCancel').addEventListener('click',function(){ $('jugyoModal').classList.remove('open'); });
+$('jugyoApply').addEventListener('click',function(){
+  if(jugyoEditInput) jugyoEditInput.value=Array.from(jugyoEditSet).join(',');
+  if(jugyoEditBtn) jugyoEditBtn.textContent=jugyoEditSet.size?jugyoEditSet.size+'コマ':'未登録';
+  $('jugyoModal').classList.remove('open');
+  markTeachersDirty();
+});
+$('teacherMasterTable').addEventListener('click',function(e){
+  const b=e.target&&e.target.closest?e.target.closest('.t-jugyo-btn'):null; if(!b) return;
+  const tr=b.closest('tr'); if(!tr) return;
+  const inp=tr.querySelector('.t-jugyo'); const ni=tr.querySelector('.t-in');
+  openJugyoEditor(inp,b,ni?ni.value:'');
+});
 $('btnAddTeacher').addEventListener('click',function(){
   newRowSeq++;
   const ti='n'+newRowSeq;
@@ -3243,6 +3368,7 @@ $('btnAddTeacher').addEventListener('click',function(){
     +'<td><select class="t-sel" data-ti="'+ti+'" data-f="gradeRole">'+gradeRoleOptions('',takenNew)+'</select></td>'
     +'<td><select class="t-sel" data-ti="'+ti+'" data-f="division">'+optList(DIVISIONS,'')+'</select></td>'
     +'<td><select class="t-sel" data-ti="'+ti+'" data-f="subject">'+optList(TEACHER_SUBJECTS,'')+'</select></td>'
+    +'<td><button type="button" class="t-jugyo-btn" data-ti="'+ti+'">未登録</button><input type="hidden" class="t-jugyo" data-ti="'+ti+'" data-f="jugyo" value=""></td>'
     +'<td><button class="danger t-del" data-ti="'+ti+'">削除</button></td>';
   tbl.appendChild(tr);
   wireTeacherRow(tr);
@@ -3294,12 +3420,12 @@ $('btnUpdateTeachers').addEventListener('click',function(){
   rows.forEach(function(tr){
     const ni=tr.querySelector('.t-in'); if(!ni) return;
     const get=function(f){ const el=tr.querySelector('[data-f="'+f+'"]'); return el?el.value:''; };
-    if(ni.dataset.ti.charAt(0)==='n'){ news.push({name:fw2hw(get('name'))||'新しい教員', gradeRole:get('gradeRole'), division:get('division'), subject:get('subject'), total:0}); return; }
+    if(ni.dataset.ti.charAt(0)==='n'){ news.push({name:fw2hw(get('name'))||'新しい教員', gradeRole:get('gradeRole'), division:get('division'), subject:get('subject'), jugyo:parseJugyo(get('jugyo')), total:0}); return; }
     const ti=parseInt(ni.dataset.ti,10);
     if(tr.classList.contains('pendel')) return;
     const t=y.teachers[ti]; if(!t) return;
     const oldGr=t.gradeRole;
-    t.name=fw2hw(get('name')); t.gradeRole=get('gradeRole'); t.division=get('division'); t.subject=get('subject');
+    t.name=fw2hw(get('name')); t.gradeRole=get('gradeRole'); t.division=get('division'); t.subject=get('subject'); t.jugyo=parseJugyo(get('jugyo'));
     if(t.gradeRole!==oldGr&&LEADER_DIVISION[t.gradeRole]) t.division=LEADER_DIVISION[t.gradeRole];
   });
   news.forEach(function(nt){ if(LEADER_DIVISION[nt.gradeRole]&&!nt.division) nt.division=LEADER_DIVISION[nt.gradeRole]; y.teachers.push(nt); });
@@ -3334,6 +3460,7 @@ $('btnUpdateRooms').addEventListener('click',function(){
   if(!finishToHomeBackup('科目登録を更新しました')){ render(); $('updRoomsMsg').textContent='更新しました'; }
 });
 function teacherTableAOA(y,exam,st){
+  const effPfX=effectivePrefill(y,exam,st);
   const eObj=examForAssign(y,exam), teachers=eObj.teachers;
   const roomSubj=roomSubjMap(y,exam,st);
   const counts=computeCounts(eObj, st.assignments);
@@ -3344,7 +3471,7 @@ function teacherTableAOA(y,exam,st){
   gi.order.forEach(function(ti){
     const t=teachers[ti];
     const row=[t.name,t.role||'',t.subject||''];
-    exam.slots.forEach(function(s,si){ const lb2=(label[ti]&&label[ti][si])||''; const mb2=(lb2==='待機1'||lb2==='会議室')&&isMobilized(st,ti,si); const sj2=lb2?((roomSubj[si]&&roomSubj[si][lb2])||''):''; row.push(markAt(st.prefill,ti,si)||(lb2+(mb2?'（実動）':'')+(sj2?'\n'+sj2:''))||''); });
+    exam.slots.forEach(function(s,si){ const lb2=(label[ti]&&label[ti][si])||''; const mb2=(lb2==='待機1'||lb2==='会議室')&&isMobilized(st,ti,si); const sj2=lb2?((roomSubj[si]&&roomSubj[si][lb2])||''):''; row.push(markAt(effPfX,ti,si)||(lb2+(mb2?'（実動）':'')+(sj2?'\n'+sj2:''))||''); });
     const ts=teacherStats(exam, st, ti, counts[ti], t.prev);
     row.push(ts.sup,ts.rinji||'',ts.shukko,ts.kokakari,ts.prev,ts.total); aoa.push(row);
   });
@@ -3431,7 +3558,7 @@ $('btnTplSheet').addEventListener('click',function(){
   const y=curYear(), exam=curExam();
   if(!exam){ alert('先に考査を選んでください'); return; }
   downloadTemplate('教員別表ひな型_'+state.currentYear+'年度_'+exam.name.replace(/\s/g,'')+'.xlsx','教員別表',buildSheetTemplateAOA(y,exam,examStateOf(y,exam.id)),
-    ['「'+exam.name+'」の教員別表ひな型です。今の事前記入が入っています。','各コマのセルに ○（試験作成者・巡回）・休（年休）・出（出張）・授（授業）・企（企画委員会）・×（非勤務日）だけを記入してください（プルダウンで選べます）。','空欄は「そのコマに入れる」扱いです。氏名とコマの並びは変えないでください。','記入例は「記入例」シートにあります。','記入したら、監督表作成のステップ②でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'sheet');
+    ['「'+exam.name+'」の教員別表ひな型です。今の事前記入が入っています。','各コマのセルに ○（試験作成者・巡回）・休（年休）・出（出張）・授（授業）・企（企画委員会）・会議（会議）・×（非勤務日）だけを記入してください（プルダウンで選べます）。','空欄は「そのコマに入れる」扱いです。氏名とコマの並びは変えないでください。','記入例は「記入例」シートにあります。','記入したら、監督表作成のステップ②でこのファイルを読み込んでください。1行目の目印は消さないでください。'],'sheet');
 });
 $('btnTplSettings').addEventListener('click',function(){
   downloadTemplate('設定ひな型_'+state.currentYear+'年度.xlsx','設定',buildSettingsTemplateAOA(curYear()),
@@ -3645,7 +3772,8 @@ function applyTeacherListImport(list){
       msg.textContent='取り込みをやめました（'+list.length+'名を読み取り）'; return;
     }
     const y=curYear();
-    y.teachers=list.map(function(t){ return {name:t.name, gradeRole:t.gradeRole!==undefined?t.gradeRole:roleToGradeRole(t.role), division:t.division!==undefined?t.division:roleToDivision(t.role), subject:t.subject||'', total:t.prev||0}; });
+    const oldJugyo={}; (y.teachers||[]).forEach(function(t){ oldJugyo[t.name]=t.jugyo; });
+    y.teachers=list.map(function(t){ return {name:t.name, gradeRole:t.gradeRole!==undefined?t.gradeRole:roleToGradeRole(t.role), division:t.division!==undefined?t.division:roleToDivision(t.role), subject:t.subject||'', jugyo:(t.jugyo!==undefined?t.jugyo:(oldJugyo[t.name]||[])), total:t.prev||0}; });
     Object.keys(y.examStates).forEach(function(id){ y.examStates[id]={prefill:{},assignments:{},confirmed:false,snapshot:null}; });
     teachersDirty=false;
     saveState(); render();
