@@ -195,7 +195,7 @@ input[type=file]{font-size:13px}
 .tot-in{width:5em;text-align:center}
 .dg0{background:#eaf2fa}.dg1{background:#fdf3e3}.dg2{background:#e9f6ec}.dg3{background:#fdeef2}.dgl{border-left:3px solid #1f4e79 !important}.dgr{border-right:3px solid #1f4e79 !important}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:6px 0}.cal-dow{text-align:center;font-weight:bold;color:#1f4e79}.cal-day{padding:8px 0;text-align:center;border:1px solid #b9cfe2;border-radius:6px;background:#fff;cursor:pointer;font:inherit}.cal-day.sel{background:#2e75b6;color:#fff;font-weight:bold}
-.subjwrap{min-width:104px}.subj-sel{max-width:130px;margin-top:2px;font-size:13px}
+.subjwrap{min-width:104px}.subj-sel{width:100%;font-size:13px}.subjrow{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid #b9cfe2;border-radius:4px;background:#fff;padding:3px 4px;font-size:13px;margin-top:2px;text-align:left}
 .subj-in{width:100%;min-width:104px;box-sizing:border-box;font:inherit;font-size:13px;line-height:1.4;padding:3px 4px;border:1px solid #b9cfe2;border-radius:4px;resize:vertical;background:#fff}.subj-in:focus{outline:2px solid #2e75b6;outline-offset:-1px}td.subjcell{padding:2px}.plan-grid th.rowlab{white-space:nowrap;background:#dbe7f3}
 </style>
 </head>
@@ -468,7 +468,7 @@ function jugyoTokenForSlot(slot){ const m=String((slot&&slot.date)||'').match(/[
 function slotHasExam(sl){ const sub=(sl&&sl.subjects)||{}; return ['g1','g2','g3b','g3r'].some(function(f){ const v=sub[f]; if(v==null||String(v).trim()==='') return false; return splitSubjects(v).some(function(t){ return !isJugyoToken(t); }); }); }
 function stHas(o){ if(!o) return false; return Object.keys(o).some(function(k){ const v=o[k]; if(v&&typeof v==='object') return Object.keys(v).length>0; return !!v; }); }
 function examStateEmpty(y,exam){ const st=(y.examStates||{})[exam.id]; if(!st) return true; if(st.confirmed) return false; return !(stHas(st.prefill)||stHas(st.assignments)||stHas(st.mobilized)); }
-function pruneEmptySlots(y){ (y.exams||[]).forEach(function(ex){ if(!examStateEmpty(y,ex)) return; const kept=(ex.slots||[]).filter(function(sl){ return sl.keep||slotHasExam(sl); }); if(kept.length!==(ex.slots||[]).length) ex.slots=kept; }); }
+function pruneEmptySlots(y){ (y.exams||[]).forEach(function(ex){ if(!examStateEmpty(y,ex)) return; const kept=(ex.slots||[]).filter(function(sl,si){ return sl.keep||slotHasExam(sl)||sciSpan(ex,si-1); }); if(kept.length!==(ex.slots||[]).length) ex.slots=kept; }); }
 function prefillJugyoForG3Final(y){ (y.exams||[]).forEach(function(ex){ if(!isG3FinalExam(ex)) return; (ex.slots||[]).forEach(function(sl){ if(!sl.subjects) sl.subjects={}; const tok=jugyoTokenForSlot(sl); if(!tok) return; ['g1','g2'].forEach(function(f){ const v=sl.subjects[f]; if(v==null||String(v).trim()==='') sl.subjects[f]=tok; }); }); }); }
 const DEFAULT_MASTER=[
  {pattern:'フードデザイン',rooms:['3-2','3-4'],row:'any'},
@@ -496,7 +496,7 @@ const DEFAULT_MASTER=[
  {pattern:'論理表現II',rooms:['3-1','3-2','3-3','3-4'],row:'any'},
  {pattern:'政治経済',rooms:['3-1','3-2','3-3','3-4'],row:'any'}
 ];
-function splitSubjects(s){ if(!s) return []; return String(s).replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){return x.replace(/\u0001/g,'・').trim();}).filter(Boolean); }
+function splitSubjects(s){ if(!s) return []; return String(s).replace(/生物[,，]物理[,，]化学/g,'生物\u0001物理\u0001化学').replace(/生物・物理・化学/g,'生物\u0001物理\u0001化学').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){return x.replace(/\u0001/g,'・').trim();}).filter(Boolean); }
 function isRegularLabel(s){ return /^[月火水木金土日][①②③④⑤⑥]/.test(String(s||'')); }
 function isJugyoToken(t){ return /^[月火水木金土日][①②③④⑤⑥]$/.test(String(t||'')); }
 function fw2hw(s){ return String(s==null?'':s).replace(/[Ａ-Ｚａ-ｚ０-９]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)-0xFEE0); }).replace(/（/g,'(').replace(/）/g,')').replace(/－/g,'-').replace(/：/g,':').replace(/／/g,'/').replace(/・/g,',').replace(/〜/g,'~').replace(/～/g,'~').replace(/Ⅰ/g,'I').replace(/Ⅱ/g,'II').replace(/Ⅲ/g,'III').replace(/Ⅳ/g,'IV').replace(/Ⅴ/g,'V'); }
@@ -539,10 +539,10 @@ function trackRoomsFallback(track, settings){
   if(track==='3年理') return HR_R;
   return (settings&&settings.g3rooms&&settings.g3rooms.length)?settings.g3rooms:HR4;
 }
-function roomsForSlot(slot,cfg){
+function roomsForSlot(slot,cfg,subjOverride){
   const settings=(cfg&&cfg.settings)||DEFAULT_SETTINGS;
   const subjects=(cfg&&cfg.subjects)||[];
-  const sub=(slot&&slot.subjects)||{}; const set=new Set(); let fallback=false;
+  const sub=subjOverride||(slot&&slot.subjects)||{}; const set=new Set(); let fallback=false;
   [['g1','1年'],['g2','2年'],['g3b','3年文'],['g3r','3年理']].forEach(function(pair){
     const val=sub[pair[0]]; if(!val||isRegularLabel(val)) return;
     splitSubjects(val).forEach(function(t){
@@ -558,10 +558,10 @@ function roomsForSlot(slot,cfg){
   set.forEach(function(r){ if(rooms.indexOf(r)<0) rooms.push(r); });
   return { rooms: rooms, fallback: fallback };
 }
-function roomSubjects(slot,cfg){
+function roomSubjects(slot,cfg,subjOverride){
   const settings=(cfg&&cfg.settings)||DEFAULT_SETTINGS;
   const subjects=(cfg&&cfg.subjects)||[];
-  const sub=(slot&&slot.subjects)||{}; const map={};
+  const sub=subjOverride||(slot&&slot.subjects)||{}; const map={};
   function add(room,subj){ if(!map[room]) map[room]=[]; if(map[room].indexOf(subj)<0) map[room].push(subj); }
   [['g1','1年'],['g2','2年'],['g3b','3年文'],['g3r','3年理']].forEach(function(pair){
     const val=sub[pair[0]]; if(!val||isRegularLabel(val)) return;
@@ -618,7 +618,7 @@ function autoAssign(exam,prefill,rand,cfg){
   const supDay={};
   const t2picks={};
   exam.slots.forEach(function(slot,si){
-    const rooms=roomsForSlot(slot,cfg).rooms;
+    const rooms=roomsForSlot(slot,cfg,effSubjects(exam,si)).rooms;
     const a={}; assignments[si]=a;
     if(rooms.length===0) return;
     const cand=[];
@@ -667,7 +667,7 @@ function autoAssign(exam,prefill,rand,cfg){
   const standbyDay={};
   function hasDuty(ti,date){ return !!(supDay[ti+'|'+date]||circleDay[ti+'|'+date]||standbyDay[ti+'|'+date]); }
   exam.slots.forEach(function(slot,si){
-    const rooms=roomsForSlot(slot,cfg).rooms;
+    const rooms=roomsForSlot(slot,cfg,effSubjects(exam,si)).rooms;
     if(rooms.length===0) return;
     const a=assignments[si];
     const used=new Set();
@@ -712,7 +712,7 @@ function computeCounts(exam,assignments){
 function computeWarnings(exam,assignments,cfg){
   const warnings=[];
   exam.slots.forEach(function(slot,si){
-    const rooms=roomsForSlot(slot,cfg).rooms;
+    const rooms=roomsForSlot(slot,cfg,effSubjects(exam,si)).rooms;
     if(rooms.length===0) return;
     const a=(assignments&&assignments[si])||{};
     rooms.forEach(function(room){ if(typeof a[room]!=='number') warnings.push({si:si,room:room,type:'room'}); });
@@ -920,6 +920,17 @@ function normalizeYearText(y){
   if(y.settings){ ['g1rooms','g2rooms','g3rooms','extraRooms'].forEach(function(k){ if(Array.isArray(y.settings[k])) y.settings[k]=y.settings[k].map(function(r){ return fw2hw(r); }); }); ['times','timesG3'].forEach(function(k){ const t=y.settings[k]; if(t) ['p1','p2','p3','p4'].forEach(function(pp){ if(t[pp]) t[pp]=fw2hw(t[pp]); }); }); }
 }
 const KOKUGO_MERGED='現国・言文';
+const SCI3='生物・物理・化学';
+function isSciOnly(val){ const t=splitSubjects(val); return t.length===1&&t[0]===SCI3; }
+function sciSpan(exam,si){ if(!exam||!exam.slots) return false; const sl=exam.slots[si], nx=exam.slots[si+1]; return !!(sl&&nx&&sl.date===nx.date&&isSciOnly(sl.subjects&&sl.subjects.g3r)); }
+function effSubjects(exam,si){ const sl=exam.slots[si]; const sub=Object.assign({},(sl&&sl.subjects)||{}); if(si>0&&sciSpan(exam,si-1)) sub.g3r=SCI3; return sub; }
+function mergeScience(y){
+  if(!Array.isArray(y.subjects)) y.subjects=[];
+  let foundSci=false;
+  y.subjects.forEach(function(e){ if(subjKey(e.name)===subjKey(SCI3)&&e.track==='3年理'){ e.name=SCI3; foundSci=true; } });
+  if(!foundSci) y.subjects.push({name:SCI3,track:'3年理',rooms:['3階講義室']});
+  (y.exams||[]).forEach(function(ex){ (ex.slots||[]).forEach(function(sl){ if(!sl.subjects) return; const toks=splitSubjects(sl.subjects.g3r); if(toks.length===3&&['生物','物理','化学'].every(function(n){ return toks.indexOf(n)>=0; })) sl.subjects.g3r=SCI3; }); });
+}
 const KOKUGO_SRC={'現代の国語':1,'言語文化':1,'現国':1,'言文':1};
 function migrateExamNames(y){
   const MAP={'3学期 学年末考査(3年)':'3年 学年末考査','3学期 学年末考査(1,2年)':'1,2年 学年末考査'};
@@ -935,7 +946,7 @@ function mergeKokugo(y){
   }); });
   if(y.subjects){ let seen=false; y.subjects=y.subjects.filter(function(en){ if(KOKUGO_SRC[en.name]){ if(seen) return false; seen=true; en.name=KOKUGO_MERGED; } return true; }); }
 }
-function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ ensureDefaultExams(y); if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); normalizeYearText(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); migrateExamNames(y); mergeKokugo(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
+function normalizeState(s){ Object.keys(s.years||{}).forEach(function(k){ const y=s.years[k]; if(y){ ensureDefaultExams(y); if(y.exams){ sortExamList(y.exams); y.exams.forEach(function(e){ if(e&&!e.timeStyle) e.timeStyle=defaultTimeStyle(e.name); }); } normalizeSettings(y); normalizeYearText(y); fixMasterSeed(y); if(!y.subjects) y.subjects=buildSubjectsRegistry(y); normalizeSubjectRooms(y); migrateExamNames(y); mergeKokugo(y); mergeScience(y); (y.teachers||[]).forEach(normalizeTeacher); pruneEmptySlots(y); prefillJugyoForG3Final(y); } }); return s; }
 function buildInitialYear(initialExams){
   const first=initialExams[0];
   const teachers=first.teachers.map(function(t){ return {name:t.name, gradeRole:roleToGradeRole(t.role), division:roleToDivision(t.role), subject:'', total:t.prev||0}; });
@@ -1596,7 +1607,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV90';
+const LS_KEY='examSupervisorV91';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1605,6 +1616,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s90=JSON.parse(localStorage.getItem('examSupervisorV90')); if(s90&&s90.years&&s90.years[s90.currentYear]) return normalizeState(s90); }catch(e){}
   try{ const s89=JSON.parse(localStorage.getItem('examSupervisorV89')); if(s89&&s89.years&&s89.years[s89.currentYear]) return normalizeState(s89); }catch(e){}
   try{ const s88=JSON.parse(localStorage.getItem('examSupervisorV88')); if(s88&&s88.years&&s88.years[s88.currentYear]) return normalizeState(s88); }catch(e){}
   try{ const s87=JSON.parse(localStorage.getItem('examSupervisorV87')); if(s87&&s87.years&&s87.years[s87.currentYear]) return normalizeState(s87); }catch(e){}
@@ -1800,7 +1812,7 @@ function classMatrix(y,exam,st){
   const shortNames=shortNameMap(teachers);
   const perSlot=[]; const roomSet={};
   exam.slots.forEach(function(slot,si){
-    const info=roomsForSlot(slot,cfg); const rs=roomSubjects(slot,cfg); const a=st.assignments[si]||{};
+    const es=effSubjects(exam,si); const info=roomsForSlot(slot,cfg,es); const rs=roomSubjects(slot,cfg,es); const a=st.assignments[si]||{};
     const map={};
     info.rooms.concat(STANDBY_KEYS).forEach(function(room){
       roomSet[room]=1;
@@ -1931,6 +1943,8 @@ function renderPrintTable(y,exam,st){
     exam.slots.forEach(function(sl,si){
       const v=sl.subjects&&sl.subjects[pair[0]];
       const sc='subjcell'+dCls(si)+(di.dateIdx[si]%2?' dtint':'');
+      if(pair[0]==='g3r'&&sciSpan(exam,si-1)) return;
+      if(pair[0]==='g3r'&&sciSpan(exam,si)){ h+='<td class="'+sc+'" colspan="2"><span>'+esc(SCI3)+'</span></td>'; return; }
       if(!v){ h+='<td class="'+sc+'"></td>'; return; }
       const parts=String(v).split('\n').map(function(x){ return x.trim(); }).filter(Boolean);
       if(parts.length>1) h+='<td class="'+sc+' multi">'+parts.map(function(x){ return '<span>'+esc(x)+'</span>'; }).join('<br>')+'</td>';
@@ -2335,7 +2349,7 @@ function resetExamWork(y,exam){
   st.prefill={}; st.assignments={}; st.mobilized={};
 }
 function subjInputVal(v){ return (v||'').replace(/\n/g,' / '); }
-function subjParseVal(v){ const parts=String(v||'').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){ return x.replace(/\u0001/g,'・').trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
+function subjParseVal(v){ const parts=String(v||'').replace(/生物[,，]物理[,，]化学/g,'生物\u0001物理\u0001化学').replace(/生物・物理・化学/g,'生物\u0001物理\u0001化学').replace(/現国・言文/g,'現国\u0001言文').split(/[\n・／\/、,，]/).map(function(x){ return x.replace(/\u0001/g,'・').trim(); }).filter(Boolean); return parts.length?parts.join('\n'):null; }
 function subjCategoryRank(n){
   n=String(n||'');
   if(/国語|古典/.test(n)||n==='現国・言文') return 0;
@@ -2360,17 +2374,18 @@ function subjOptionsFor(y,f,exam){
   const tracks=f==='g1'?['1年']:f==='g2'?['2年']:f==='g3b'?['3年文','3年共通']:['3年理','3年共通'];
   const used=exam?usedSubjInField(exam,f):{};
   const list=(y.subjects||[]).filter(function(en){ return tracks.indexOf(en.track)>=0&&!used[en.name]; }).map(function(en,i){ return {name:en.name, rank:subjCategoryRank(en.name), i:i}; });
+  if(f==='g3r'){ for(let i=list.length-1;i>=0;i--){ if(['生物','物理','化学'].indexOf(list[i].name)>=0) list.splice(i,1); } if(!used[SCI3]&&!list.some(function(x){ return x.name===SCI3; })) list.push({name:SCI3, rank:subjCategoryRank(SCI3), i:999}); }
   list.sort(function(a,b){ return (a.rank-b.rank)||(a.i-b.i); });
   return list.map(function(x){ return x.name; });
 }
 function subjWrapHtml(y,exam,si,f,lines){
-  const chips=lines.map(function(t){ return '<span class="chip">'+esc(t)+'<button type="button" class="chipx" data-tok="'+esc(t)+'">×</button></span>'; }).join('');
+  const rows=lines.map(function(t){ return '<div class="subjrow"><span>'+esc(t)+'</span><button type="button" class="chipx" data-tok="'+esc(t)+'">×</button></div>'; }).join('');
   const opts=subjOptionsFor(y,f,exam).filter(function(n){ return lines.indexOf(n)<0; }).map(function(n){ return '<option value="'+esc(n)+'">'+esc(n)+'</option>'; }).join('');
-  return chips+'<select class="subj-sel"><option value="">+ 科目を追加</option>'+opts+'<option value="__JUGYO__">授業</option></select>';
+  return '<select class="subj-sel"><option value="">+ 科目を追加</option>'+opts+'<option value="__JUGYO__">授業</option></select>'+rows;
 }
-function subjCellHtml(y,exam,si,f,val,cls){
+function subjCellHtml(y,exam,si,f,val,cls,span){
   const lines=splitSubjects(val);
-  return '<td class="subjcell '+(cls||'')+'"><div class="subjwrap" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'">'+subjWrapHtml(y,exam,si,f,lines)+'</div><input type="hidden" class="slot-in subj-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" value="'+esc(lines.join('\n'))+'"></td>';
+  return '<td class="subjcell '+(cls||'')+'"'+(span?' colspan="'+span+'"':'')+'><div class="subjwrap" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'">'+subjWrapHtml(y,exam,si,f,lines)+'</div><input type="hidden" class="slot-in subj-in" data-exam="'+exam.id+'" data-si="'+si+'" data-f="'+f+'" value="'+esc(lines.join('\n'))+'"></td>';
 }
 function subjCellInput(examId,si,f){ return document.querySelector('.subj-in[data-exam="'+examId+'"][data-si="'+si+'"][data-f="'+f+'"]'); }
 function subjCellWrap(examId,si,f){ return document.querySelector('.subjwrap[data-exam="'+examId+'"][data-si="'+si+'"][data-f="'+f+'"]'); }
@@ -2386,10 +2401,28 @@ function setSubjTokens(examId,si,f,tokens){
   const inp=subjCellInput(examId,si,f); if(!inp) return;
   inp.value=tokens.join('\n'); refreshSubjCell(examId,si,f); refreshFieldCells(examId,f); markPlanDirty();
 }
+function commitPlanDom(examId){
+  const y=curYear(); const ex=y.exams.find(function(e){ return e.id===examId; }); if(!ex) return;
+  document.querySelectorAll('#planArea .subj-in[data-exam="'+examId+'"]').forEach(function(inp){
+    const sl=ex.slots[parseInt(inp.dataset.si,10)]; if(!sl) return; if(!sl.subjects) sl.subjects={};
+    sl.subjects[inp.dataset.f]=subjParseVal(fw2hw(inp.value));
+  });
+  planDirty=false; planDirtyYear=null; saveState();
+}
 function addSubjToken(examId,si,f,tok){
   const inp=subjCellInput(examId,si,f); if(!inp) return;
+  if(tok===SCI3&&f==='g3r'){
+    const y0=curYear(); const ex0=y0.exams.find(function(e){ return e.id===examId; });
+    if(splitSubjects(inp.value).length){ alert('「生物・物理・化学」は他の科目と一緒に入力できません'); return; }
+    const nxSl=ex0&&ex0.slots[si+1], curSl=ex0&&ex0.slots[si];
+    if(!nxSl||!curSl||nxSl.date!==curSl.date){ alert('「生物・物理・化学」は2時間連続の試験です。同じ日の次のコマが必要です'); return; }
+    const nxInp=subjCellInput(examId,si+1,'g3r');
+    const nxToks=nxInp?splitSubjects(nxInp.value):splitSubjects(nxSl.subjects&&nxSl.subjects.g3r);
+    if(nxToks.length){ alert('次のコマに既に科目が入っているため、2時間連続にできません'); return; }
+  }
   const cur=splitSubjects(inp.value); if(cur.indexOf(tok)<0) cur.push(tok);
   setSubjTokens(examId,si,f,cur);
+  if(tok===SCI3&&f==='g3r'){ commitPlanDom(examId); render(); }
 }
 function parseTsv(text){
   const rows=[]; let row=[], cur='', inQ=false;
@@ -2540,7 +2573,7 @@ function renderPlan(){
     const trackRows=[['g1','1年'],['g2','2年']]; if(!noG3){ trackRows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
     trackRows.forEach(function(tr2){
       h+='<tr><th class="rowlab">'+tr2[1]+'</th>';
-      exam.slots.forEach(function(sl,si){ h+=subjCellHtml(y,exam,si,tr2[0],sl.subjects&&sl.subjects[tr2[0]],gcls(si)); });
+      exam.slots.forEach(function(sl,si){ if(tr2[0]==='g3r'&&sciSpan(exam,si-1)) return; h+=subjCellHtml(y,exam,si,tr2[0],sl.subjects&&sl.subjects[tr2[0]],gcls(si),(tr2[0]==='g3r'&&sciSpan(exam,si))?2:0); });
       h+='</tr>';
     });
     h+='<tr><th class="rowlab"></th>';
@@ -2604,6 +2637,7 @@ $('planArea').addEventListener('click',function(e){
   const examId=wrap.dataset.exam, si=parseInt(wrap.dataset.si,10), f=wrap.dataset.f;
   const inp=subjCellInput(examId,si,f); if(!inp) return;
   setSubjTokens(examId,si,f,splitSubjects(inp.value).filter(function(t){ return t!==b.dataset.tok; }));
+  if(b.dataset.tok===SCI3&&f==='g3r'){ commitPlanDom(examId); render(); }
 });
 $('planExamSel').addEventListener('change',function(){
   if(planDirty){ alert('未更新の変更があります。先に「更新」を押してください。'); this.value=planExamId; return; }
