@@ -227,7 +227,7 @@ input[type=file]{font-size:13px}
 <main>
   <section id="view-home" class="view">
     <div class="homecards">
-      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員・時間割登録・年度管理</span></button>
+      <button class="homecard" id="cardSettings"><span class="stepnum">1</span><span class="hc-title">基本設定</span><span class="hc-sub">教室・時間・科目登録・年間計画・教員情報・時間割登録・年度管理</span></button>
       <button class="homecard" id="cardExam"><span class="stepnum">2</span><span class="hc-title">監督表作成</span><span class="hc-sub">事前記入・自動割当・確定</span></button>
       <button class="homecard" id="cardPost"><span class="stepnum">3</span><span class="hc-title">監督累計数の調整・確定解除</span><span class="hc-sub">確定済みの考査の後処理</span></button>
       <button class="homecard" id="cardTotals"><span class="stepnum">4</span><span class="hc-title">累計確認</span><span class="hc-sub">考査監督回数の年度累計</span></button>
@@ -240,7 +240,7 @@ input[type=file]{font-size:13px}
       <button class="homecard" data-basic="settings"><span class="stepnum">1</span><span class="hc-title">教室・時間</span><span class="hc-sub">教室と試験時間(基本/3学年末)</span></button>
       <button class="homecard" data-basic="rooms"><span class="stepnum">2</span><span class="hc-title">科目登録</span><span class="hc-sub">科目と実施教室の登録</span></button>
       <button class="homecard" data-basic="plan"><span class="stepnum">3</span><span class="hc-title">年間計画</span><span class="hc-sub">考査の日程・時間割の登録</span></button>
-      <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員・教員別時間割登録</span><span class="hc-sub">氏名・学年・分掌・授業時間割の登録</span></button>
+      <button class="homecard" data-basic="teachers"><span class="stepnum">4</span><span class="hc-title">教員情報・教員時間割登録</span><span class="hc-sub">氏名・学年・分掌・授業時間割の登録</span></button>
       <button class="homecard" data-basic="year"><span class="stepnum">5</span><span class="hc-title">年度管理</span><span class="hc-sub">年度の追加・切替</span></button>
     </div>
   </section>
@@ -364,7 +364,7 @@ input[type=file]{font-size:13px}
 
   <section id="view-teachers" class="view" style="display:none">
     <p class="noprint"><button class="backbasic">← 基本設定</button></p>
-    <h3>④ 教員・教員別時間割登録</h3>
+    <h3>④ 教員情報・教員時間割登録</h3>
     <div class="controls noprint">
       <button id="btnTplTeachers">ひな型Excelをダウンロード</button>
       <span class="small">教員一覧Excel読込：</span>
@@ -1655,7 +1655,7 @@ function tplExamples(type){
 
 <script id="ui">
 "use strict";
-const LS_KEY='examSupervisorV94';
+const LS_KEY='examSupervisorV95';
 const INITIAL=JSON.parse(document.getElementById('initial-data').textContent);
 const $=function(id){ return document.getElementById(id); };
 function freshState(){
@@ -1664,6 +1664,7 @@ function freshState(){
 }
 function loadState(){
   try{ const s=JSON.parse(localStorage.getItem(LS_KEY)); if(s&&s.years&&s.years[s.currentYear]) return normalizeState(s); }catch(e){}
+  try{ const s94=JSON.parse(localStorage.getItem('examSupervisorV94')); if(s94&&s94.years&&s94.years[s94.currentYear]) return normalizeState(s94); }catch(e){}
   try{ const s93=JSON.parse(localStorage.getItem('examSupervisorV93')); if(s93&&s93.years&&s93.years[s93.currentYear]) return normalizeState(s93); }catch(e){}
   try{ const s92=JSON.parse(localStorage.getItem('examSupervisorV92')); if(s92&&s92.years&&s92.years[s92.currentYear]) return normalizeState(s92); }catch(e){}
   try{ const s91=JSON.parse(localStorage.getItem('examSupervisorV91')); if(s91&&s91.years&&s91.years[s91.currentYear]) return normalizeState(s91); }catch(e){}
@@ -3165,7 +3166,7 @@ $('wizBtnAuto').addEventListener('click',function(){
   const counts=computeCounts(eObj, st.assignments);
   const w=computeWarnings(eObj, st.assignments, cfgOf(y));
   const kn=eObj.teachers.filter(function(t){ return t.division==='教務'; }).length;
-  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>'+(kn<=1?'<p style="color:#b00020">待機2は分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。教務部の教員が複数いる場合は、全員を「教務」に登録してください（登録は「教員・教員別時間割登録」で直し、最後に「更新」を押してください）。</p>':'');
+  $('wizAssignMsg').innerHTML='<p>割り当てが完了しました。'+(w.length?('人が足りず空欄になった教室が '+w.length+' 件あります。'):'空欄はありません。')+' 今回の監督数は '+Math.min.apply(null,counts)+'〜'+Math.max.apply(null,counts)+' 回です。右下の「次へ」で確認に進めます。</p>'+(kn<=1?'<p style="color:#b00020">待機2は分掌が「教務」に登録されている教員だけに割り当てます。現在、教務の登録は'+kn+'人です。教務部の教員が複数いる場合は、全員を「教務」に登録してください（登録は「教員情報・教員時間割登録」で直し、最後に「更新」を押してください）。</p>':'');
   setWizStage('assign');
 });
 $('btnClear').addEventListener('click',function(){ if(guardLocked()) return; const y=curYear(), exam=curExam(); if(!exam) return; const stc=examStateOf(y,exam.id); stc.assignments={}; stc.mobilized={}; saveState(); render(); });
@@ -3185,21 +3186,19 @@ function openPlanChoice(){
   if((planDirty&&planDirtyYear===state.currentYear)||!y.exams.length){ currentView='plan'; render(); return; }
   openModal('年間計画：何をしますか？',[
     { label:'年間計画の入力', cls:'go', fn:function(){ openPlanExamSelect(false); } },
-    { label:'年間計画の印刷', fn:function(){ openPlanExamSelect(true); } }
+    { label:'年間計画の印刷', fn:function(){ printAnnualPlan(); } }
   ]);
 }
 function openPlanExamSelect(forPrint){
   const y=curYear();
-  openModal(forPrint?'年間計画の印刷：考査を選択してください':'年間計画：考査を選択してください', y.exams.map(function(ex){ return { label:ex.name, fn:function(){ if(forPrint){ printAnnualPlan(y,ex); } else { planExamId=ex.id; openCalModal(ex.id, true); } } }; }));
+  openModal('年間計画：考査を選択してください', y.exams.map(function(ex){ return { label:ex.name, fn:function(){ planExamId=ex.id; openCalModal(ex.id, true); } }; }));
 }
-function renderPlanPrint(y,exam){
-  const el=$('planPrintArea'); if(!el) return;
+function planPrintTable(y,exam,pfs){
   const noG3=isG12FinalExam(exam);
   const rows=[['g1','1年'],['g2','2年']]; if(!noG3){ rows.push(['g3b','3年（文）'],['g3r','3年（理）']); }
   const times=timesFor(y,exam);
   const days=[]; exam.slots.forEach(function(sl){ const last=days[days.length-1]; if(last&&last.date===sl.date) last.count++; else days.push({date:sl.date,count:1}); });
-  const pfs=exam.slots.length<=8?11.5:(exam.slots.length<=10?10.5:9.5);
-  let h='<h2>'+esc(state.currentYear)+'年度 年間考査計画 '+esc(exam.name)+'</h2><table style="font-size:'+pfs+'pt;page-break-inside:avoid"><tr><th></th>';
+  let h='<h3 style="margin:10px 0 4px;color:#1f4e79">'+esc(exam.name)+'</h3><table style="font-size:'+pfs+'pt;page-break-inside:avoid"><tr><th></th>';
   days.forEach(function(dy){ h+='<th colspan="'+dy.count+'">'+esc(dy.date)+'</th>'; });
   h+='</tr><tr><th>時限</th>';
   exam.slots.forEach(function(sl){ h+='<th>'+sl.period+'限</th>'; });
@@ -3217,14 +3216,28 @@ function renderPlanPrint(y,exam){
     });
     h+='</tr>';
   });
-  el.innerHTML=h+'</table>';
+  return h+'</table>';
 }
-function printAnnualPlan(y,exam){
-  renderPlanPrint(y,exam);
+function renderPlanPrint(y){
+  const el=$('planPrintArea'); if(!el) return;
+  const exams=y.exams.slice().sort(function(a,b){ return examRank(a.name)-examRank(b.name); });
+  const maxN=Math.max.apply(null, exams.map(function(e){ return e.slots.length; }).concat([1]));
+  const pfs=maxN<=8?10:(maxN<=10?9:8.5);
+  let h='<h2>'+esc(state.currentYear)+'年度 年間考査計画</h2>';
+  exams.forEach(function(ex){ h+=planPrintTable(y,ex,pfs); });
+  el.innerHTML=h;
+}
+function printAnnualPlan(){
+  const y=curYear();
+  const blanks=y.exams.filter(function(ex){ return !examTimetableReady(ex); });
+  if(blanks.length){
+    openModal('印刷できません',[],'次の考査は時間割が未登録（空欄）のため、年間計画を印刷できません。\n'+blanks.map(function(ex){ return '・'+ex.name; }).join('\n')+'\n「年間計画の入力」から時間割を登録してください。');
+    return;
+  }
+  renderPlanPrint(y);
   document.body.classList.add('plan-print');
   setTimeout(function(){ window.print(); setTimeout(function(){ document.body.classList.remove('plan-print'); },600); },60);
-}
-  document.querySelectorAll('.backbasic').forEach(function(b){ b.addEventListener('click',function(){ currentView='basic'; render(); }); });
+}  document.querySelectorAll('.backbasic').forEach(function(b){ b.addEventListener('click',function(){ currentView='basic'; render(); }); });
 $('btnHome').addEventListener('click',function(){ currentView='home'; render(); });
 $('cardSettings').addEventListener('click',function(){ clearSettingsDirty(); currentView='basic'; render(); });
 function resumeWipExam(y,exam){
